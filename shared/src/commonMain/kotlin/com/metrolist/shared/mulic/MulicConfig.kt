@@ -1,0 +1,41 @@
+package com.metrolist.shared.mulic
+
+/**
+ * Central identity and release configuration for the Mulic fork.
+ * Keeping these constants isolated minimizes merge conflicts with upstream Metrolist.
+ */
+object MulicConfig {
+    const val APP_NAME = "Mulic"
+    const val APPLICATION_ID = "com.koumori.mulic"
+    const val GITHUB_OWNER = "K0UM0RI"
+    const val GITHUB_REPO = "mulic"
+
+    const val RELEASES_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases?per_page=50"
+    const val LATEST_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
+    const val NIGHTLY_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/tags/nightly"
+
+    const val APK_NAME = "Mulic.apk"
+    const val UPDATE_CACHE_SOURCE = "github-releases-mulic-v1"
+}
+
+/**
+ * Compile-time feature flags for Mulic's staged modifications.
+ * Upstream screens and services check these flags instead of deleting upstream files,
+ * keeping future `git merge upstream/main` operations clean.
+ */
+object MulicFeatures {
+    /** Phase 2: Spotify-inspired navigation and library/home layout using Metrolist's M3 theme. */
+    const val SPOTIFY_LAYOUT = false
+
+    /** Phase 2: Hide unused bloat (Listen Together, Discord RPC, Last.fm, Shazam, Explore, etc.). */
+    const val HIDE_BLOAT_FEATURES = false
+
+    /** Phase 3: Full-playlist persisted Fisher-Yates shuffle with strict offline filtering. */
+    const val TRUE_OFFLINE_SHUFFLE = false
+
+    /** Phase 4: Queue offline listens in Room and replay YouTube watch-history pings when online. */
+    const val OFFLINE_YOUTUBE_HISTORY_SYNC = false
+
+    /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
+    const val DRIVE_APPDATA_STATS_SYNC = false
+}

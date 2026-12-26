@@ -270,8 +270,8 @@ composeCompiler {
 
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
-// Match isCrashReportingAvailable. Nightlies never initialize Sentry.
-val includeCrashReporting = '+' !in appVersion
+// Mulic: disable Metrolist Sentry crash reporting while keeping UPDATER_ENABLED = true
+val includeCrashReporting = false
 val bundledLanguageXmlFactory =
     XMLInputFactory.newInstance().apply {
         setProperty(XMLInputFactory.SUPPORT_DTD, false)
@@ -320,8 +320,7 @@ val bundledLanguageTags =
         .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
 
 sentry {
-    // The plugin starts telemetry for the whole build when it configures standardRelease.
-    telemetry.set(gradle.startParameter.taskNames.none { it.contains("foss", ignoreCase = true) })
+    telemetry.set(false)
     includeProguardMapping.set(true)
     includeSourceContext.set(sentryAuthToken.isPresent)
     autoUploadSourceContext.set(sentryAuthToken.isPresent)
@@ -366,7 +365,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "com.koumori.mulic"
         minSdk = 24
         targetSdk = 37
         versionCode = 158

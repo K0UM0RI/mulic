@@ -93,3 +93,7 @@ HANDOFF.md
 .opencode
 .mcp.json
 /*.flatpak
+
+# Mulic local signing
+*.jks
+key.properties
