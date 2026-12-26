@@ -27,3 +27,7 @@
 
 # BeatWeave's own ONNX backend stays unused; Mix runs MixBeatModel instead.
 -dontwarn ai.onnxruntime.**
+
+# Mulic WorkManager workers and kotlinx.serialization DTOs for Drive stats sync.
+-keep class com.metrolist.android.mulic.** { *; }
+-keep class com.metrolist.shared.mulic.** { *; }

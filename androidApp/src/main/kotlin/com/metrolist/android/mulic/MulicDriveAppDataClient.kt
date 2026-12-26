@@ -1,11 +1,15 @@
 package com.metrolist.android.mulic
 
+import android.accounts.Account
 import android.content.Context
 import android.content.Intent
 import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.UserRecoverableAuthException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.metrolist.shared.network.sharedOkHttpClient
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +27,27 @@ internal data class DriveAppDataFile(
     val name: String,
     val modifiedTime: String?,
 )
+
+internal data class DriveSignInSuccess(
+    val email: String,
+    val account: Account?,
+)
+
+internal sealed interface DriveSignInResult {
+    data class Success(
+        val data: DriveSignInSuccess,
+    ) : DriveSignInResult
+
+    data object Cancelled : DriveSignInResult
+
+    data class Failure(
+        val message: String,
+    ) : DriveSignInResult
+}
+
+internal class DriveConsentRequiredException(
+    val consentIntent: Intent,
+) : IOException("Additional Google Drive consent is required.")
 
 @Serializable
 private data class DriveFileListResponse(
@@ -63,13 +88,47 @@ internal object MulicDriveAppDataClient {
 
     fun buildSignInIntent(context: Context): Intent = GoogleSignIn.getClient(context, signInOptions()).signInIntent
 
-    fun parseSignInResultEmail(data: Intent?): Result<String> =
-        runCatching {
+    fun prepareFreshSignInIntent(
+        context: Context,
+        onReady: (Intent) -> Unit,
+    ) {
+        val signInClient = GoogleSignIn.getClient(context, signInOptions())
+        signInClient.signOut().addOnCompleteListener {
+            onReady(signInClient.signInIntent)
+        }
+    }
+
+    fun parseSignInResult(data: Intent?): DriveSignInResult {
+        if (data == null) return DriveSignInResult.Cancelled
+        return try {
             val task = GoogleSignIn.getSignedInAccountFromIntent(data)
             val account = task.getResult(ApiException::class.java)
-            account.email?.takeIf(String::isNotBlank)
-                ?: throw IllegalStateException("Google account email was empty.")
+            val email = account.email?.takeIf(String::isNotBlank)
+            if (email == null) {
+                DriveSignInResult.Failure("Google account email was empty.")
+            } else {
+                DriveSignInResult.Success(DriveSignInSuccess(email = email, account = account.account))
+            }
+        } catch (e: ApiException) {
+            when (e.statusCode) {
+                GoogleSignInStatusCodes.SIGN_IN_CANCELLED,
+                CommonStatusCodes.CANCELED,
+                -> DriveSignInResult.Cancelled
+
+                CommonStatusCodes.DEVELOPER_ERROR -> DriveSignInResult.Failure(
+                    "Google OAuth config mismatch (DEVELOPER_ERROR). Verify package ID and signing SHA-1.",
+                )
+
+                CommonStatusCodes.NETWORK_ERROR -> DriveSignInResult.Failure(
+                    "Network error during Google sign-in. Check your connection and try again.",
+                )
+
+                else -> DriveSignInResult.Failure("Google sign-in failed (code ${e.statusCode}).")
+            }
+        } catch (e: Exception) {
+            DriveSignInResult.Failure(e.message ?: "Google sign-in failed.")
         }
+    }
 
     fun signOut(context: Context) {
         GoogleSignIn.getClient(context, signInOptions()).signOut()
@@ -77,38 +136,52 @@ internal object MulicDriveAppDataClient {
 
     private suspend fun fetchAccessToken(
         context: Context,
+        accountOverride: Account? = null,
         forceRefresh: Boolean = false,
     ): String =
         withContext(Dispatchers.IO) {
             val account =
-                GoogleSignIn.getLastSignedInAccount(context)?.account
+                accountOverride
+                    ?: GoogleSignIn.getLastSignedInAccount(context)?.account
                     ?: throw IOException("Google Drive session expired. Please reconnect your account.")
             val scope = "oauth2:$DRIVE_APPDATA_SCOPE"
-            if (forceRefresh) {
-                val previous = runCatching { GoogleAuthUtil.getToken(context, account, scope) }.getOrNull()
-                if (!previous.isNullOrBlank()) {
-                    runCatching { GoogleAuthUtil.clearToken(context, previous) }
+            try {
+                if (forceRefresh) {
+                    val previous = runCatching { GoogleAuthUtil.getToken(context, account, scope) }.getOrNull()
+                    if (!previous.isNullOrBlank()) {
+                        runCatching { GoogleAuthUtil.clearToken(context, previous) }
+                    }
                 }
+                GoogleAuthUtil.getToken(context, account, scope)
+            } catch (e: UserRecoverableAuthException) {
+                val consentIntent = e.intent
+                if (consentIntent != null) {
+                    throw DriveConsentRequiredException(consentIntent)
+                }
+                throw IOException("Google Drive permission required.", e)
             }
-            GoogleAuthUtil.getToken(context, account, scope)
         }
 
     private suspend fun <T> withAuthRetry(
         context: Context,
+        accountOverride: Account? = null,
         block: (token: String) -> T,
     ): T {
-        val firstToken = fetchAccessToken(context, forceRefresh = false)
+        val firstToken = fetchAccessToken(context, accountOverride = accountOverride, forceRefresh = false)
         return try {
             block(firstToken)
         } catch (_: UnauthorizedDriveException) {
-            val refreshedToken = fetchAccessToken(context, forceRefresh = true)
+            val refreshedToken = fetchAccessToken(context, accountOverride = accountOverride, forceRefresh = true)
             block(refreshedToken)
         }
     }
 
-    suspend fun listFiles(context: Context): List<DriveAppDataFile> =
+    suspend fun listFiles(
+        context: Context,
+        accountOverride: Account? = null,
+    ): List<DriveAppDataFile> =
         withContext(Dispatchers.IO) {
-            withAuthRetry(context) { token ->
+            withAuthRetry(context, accountOverride) { token ->
                 val url =
                     "$FILES_ENDPOINT?spaces=appDataFolder&pageSize=100" +
                         "&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc"
@@ -132,9 +205,10 @@ internal object MulicDriveAppDataClient {
     suspend fun downloadFileText(
         context: Context,
         fileId: String,
+        accountOverride: Account? = null,
     ): String =
         withContext(Dispatchers.IO) {
-            withAuthRetry(context) { token ->
+            withAuthRetry(context, accountOverride) { token ->
                 val request =
                     Request
                         .Builder()
@@ -156,9 +230,10 @@ internal object MulicDriveAppDataClient {
         existingFileId: String?,
         name: String,
         jsonContent: String,
+        accountOverride: Account? = null,
     ): DriveAppDataFile =
         withContext(Dispatchers.IO) {
-            withAuthRetry(context) { token ->
+            withAuthRetry(context, accountOverride) { token ->
                 val request =
                     if (existingFileId == null) {
                         val metadataJson =
@@ -197,8 +272,9 @@ internal object MulicDriveAppDataClient {
     suspend fun deleteFile(
         context: Context,
         fileId: String,
+        accountOverride: Account? = null,
     ) = withContext(Dispatchers.IO) {
-        withAuthRetry(context) { token ->
+        withAuthRetry(context, accountOverride) { token ->
             val request =
                 Request
                     .Builder()

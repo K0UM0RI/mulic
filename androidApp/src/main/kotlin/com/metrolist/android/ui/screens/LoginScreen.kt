@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.metrolist.android.mulic.MulicDriveSyncPrefs
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
@@ -145,7 +146,7 @@ internal suspend fun awaitLoginAuthData(
     withTimeoutOrNull(5_000) {
         fun String?.configValue() = this?.takeUnless { it.isBlank() || it == "null" || it == "undefined" }
         val visitor = visitorData.await().configValue()
-        if (cookie.isNullOrEmpty() || visitor == null) return@withTimeoutOrNull null
+        if (cookie.isNullOrEmpty() || !cookie.contains("SAPISID=") || visitor == null) return@withTimeoutOrNull null
         AuthData(
             cookie,
             visitor,
@@ -178,6 +179,8 @@ internal fun loginNavigationAction(
     // Workspace accounts can redirect to an institution's identity provider.
     return if (isPopup) LoginNavigationAction.LOAD_IN_MAIN_WEBVIEW else LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
 }
+
+private fun cleanLoginUserAgent(raw: String): String = raw.replace("; wv)", ")")
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun WebSettings.configureForLogin(userAgent: String) {
@@ -571,7 +574,11 @@ fun LoginScreen(
                                         return action != LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
                                     }
                                 }
-                            settings.configureForLogin(WebSettings.getDefaultUserAgent(webViewContext))
+                            settings.configureForLogin(cleanLoginUserAgent(WebSettings.getDefaultUserAgent(webViewContext)))
+                            CookieManager.getInstance().apply {
+                                setAcceptCookie(true)
+                                setAcceptThirdPartyCookies(this@apply, true)
+                            }
                             webChromeClient =
                                 object : WebChromeClient() {
                                     override fun onCreateWindow(
@@ -625,7 +632,12 @@ fun LoginScreen(
                                 if (isSwitchingChannel) {
                                     "https://music.youtube.com"
                                 } else {
-                                    "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
+                                    val savedEmail = MulicDriveSyncPrefs(webViewContext).connectedEmail
+                                    if (!savedEmail.isNullOrBlank()) {
+                                        "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com&Email=${Uri.encode(savedEmail)}"
+                                    } else {
+                                        "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
+                                    }
                                 },
                             )
                         }

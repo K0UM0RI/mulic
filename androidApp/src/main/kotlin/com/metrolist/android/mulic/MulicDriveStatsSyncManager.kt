@@ -1,5 +1,6 @@
 package com.metrolist.android.mulic
 
+import android.accounts.Account
 import android.content.Context
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.mulic.MulicStatsSyncMerger
@@ -53,6 +54,7 @@ object MulicDriveStatsSyncManager {
         context: Context,
         email: String,
         database: MusicDatabase,
+        accountOverride: Account? = null,
     ): Result<MulicDriveSyncOutcome> {
         val appContext = context.applicationContext
         val prefs = MulicDriveSyncPrefs(appContext)
@@ -60,7 +62,7 @@ object MulicDriveStatsSyncManager {
         prefs.lastError = null
         refreshState(appContext)
         MulicDriveStatsSyncWorker.schedule(appContext, prefs.autoSyncEnabled)
-        return syncNow(appContext, database)
+        return syncNow(appContext, database, accountOverride = accountOverride)
     }
 
     fun setAutoSyncEnabled(
@@ -95,6 +97,7 @@ object MulicDriveStatsSyncManager {
     suspend fun syncNow(
         context: Context,
         database: MusicDatabase,
+        accountOverride: Account? = null,
     ): Result<MulicDriveSyncOutcome> {
         val appContext = context.applicationContext
         val prefs = MulicDriveSyncPrefs(appContext)
@@ -105,11 +108,11 @@ object MulicDriveStatsSyncManager {
             _state.value = _state.value.copy(isSyncing = true, lastError = null)
             try {
                 val localEvents = database.exportMulicStatsEvents()
-                val files = MulicDriveAppDataClient.listFiles(appContext)
+                val files = MulicDriveAppDataClient.listFiles(appContext, accountOverride)
                 val primaryFile = files.firstOrNull { it.name == MulicDriveAppDataClient.PRIMARY_FILE_NAME }
                 val remoteRaw =
                     primaryFile?.let { file ->
-                        MulicDriveAppDataClient.downloadFileText(appContext, file.id)
+                        MulicDriveAppDataClient.downloadFileText(appContext, file.id, accountOverride)
                     }
                 val remoteEvents =
                     remoteRaw
@@ -131,14 +134,14 @@ object MulicDriveStatsSyncManager {
                     if (!remoteRaw.isNullOrBlank() && remoteEvents.isNotEmpty()) {
                         val snapshotName = "${MulicDriveAppDataClient.SNAPSHOT_PREFIX}$now.json"
                         runCatching {
-                            MulicDriveAppDataClient.uploadFileText(appContext, null, snapshotName, remoteRaw)
+                            MulicDriveAppDataClient.uploadFileText(appContext, null, snapshotName, remoteRaw, accountOverride)
                             val snapshots =
                                 files
                                     .filter { it.name.startsWith(MulicDriveAppDataClient.SNAPSHOT_PREFIX) }
                                     .sortedByDescending { it.name }
                             snapshots
                                 .drop(MulicDriveAppDataClient.MAX_SNAPSHOTS - 1)
-                                .forEach { old -> runCatching { MulicDriveAppDataClient.deleteFile(appContext, old.id) } }
+                                .forEach { old -> runCatching { MulicDriveAppDataClient.deleteFile(appContext, old.id, accountOverride) } }
                         }
                     }
                     val payload =
@@ -153,6 +156,7 @@ object MulicDriveStatsSyncManager {
                         existingFileId = primaryFile?.id,
                         name = MulicDriveAppDataClient.PRIMARY_FILE_NAME,
                         jsonContent = MulicStatsSyncMerger.encodePayload(payload),
+                        accountOverride = accountOverride,
                     )
                     uploaded = true
                 }
@@ -180,6 +184,9 @@ object MulicDriveStatsSyncManager {
             } catch (e: CancellationException) {
                 _state.value = _state.value.copy(isSyncing = false)
                 throw e
+            } catch (e: DriveConsentRequiredException) {
+                _state.value = _state.value.copy(isSyncing = false)
+                Result.failure(e)
             } catch (e: Exception) {
                 val message = e.message ?: "Google Drive sync failed."
                 prefs.lastError = message

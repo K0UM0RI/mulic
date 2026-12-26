@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens.settings
 
+import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.metrolist.android.mulic.DriveConsentRequiredException
+import com.metrolist.android.mulic.DriveSignInResult
 import com.metrolist.android.mulic.MulicDriveAppDataClient
 import com.metrolist.android.mulic.MulicDriveStatsSyncManager
 import com.metrolist.shared.db.MusicDatabase
@@ -116,15 +119,48 @@ internal fun MulicCloudSyncSection(database: MusicDatabase) {
             MulicDriveStatsSyncManager.refreshState(context)
         }
 
+        val consentLauncher =
+            rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                if (result.resultCode == Activity.RESULT_OK) {
+                    scope.launch {
+                        MulicDriveStatsSyncManager
+                            .syncNow(context, database)
+                            .onSuccess { outcome ->
+                                Toast
+                                    .makeText(
+                                        context,
+                                        getString(
+                                            Res.string.mulic_drive_sync_summary,
+                                            outcome.totalMergedEvents,
+                                            outcome.importedLocally,
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: signInFailedText, Toast.LENGTH_LONG).show()
+                            }
+                    }
+                }
+            }
+
         val signInLauncher =
             rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                MulicDriveAppDataClient
-                    .parseSignInResultEmail(result.data)
-                    .onSuccess { email ->
+                when (val parsed = MulicDriveAppDataClient.parseSignInResult(result.data)) {
+                    DriveSignInResult.Cancelled -> Unit
+
+                    is DriveSignInResult.Failure -> {
+                        Toast.makeText(context, parsed.message, Toast.LENGTH_LONG).show()
+                    }
+
+                    is DriveSignInResult.Success -> {
                         scope.launch {
                             MulicDriveStatsSyncManager
-                                .onAccountConnected(context, email, database)
-                                .onSuccess { outcome ->
+                                .onAccountConnected(
+                                    context,
+                                    parsed.data.email,
+                                    database,
+                                    accountOverride = parsed.data.account,
+                                ).onSuccess { outcome ->
                                     Toast
                                         .makeText(
                                             context,
@@ -136,12 +172,15 @@ internal fun MulicCloudSyncSection(database: MusicDatabase) {
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                 }.onFailure { error ->
-                                    Toast.makeText(context, error.message ?: signInFailedText, Toast.LENGTH_LONG).show()
+                                    if (error is DriveConsentRequiredException) {
+                                        consentLauncher.launch(error.consentIntent)
+                                    } else {
+                                        Toast.makeText(context, error.message ?: signInFailedText, Toast.LENGTH_LONG).show()
+                                    }
                                 }
                         }
-                    }.onFailure { error ->
-                        Toast.makeText(context, error.message ?: signInFailedText, Toast.LENGTH_LONG).show()
                     }
+                }
             }
 
         val driveItems =
@@ -151,7 +190,11 @@ internal fun MulicCloudSyncSection(database: MusicDatabase) {
                         title = stringResource(Res.string.mulic_drive_sync_connect),
                         description = stringResource(Res.string.mulic_drive_sync_connect_desc),
                         enabled = !driveState.isSyncing,
-                        onClick = { signInLauncher.launch(MulicDriveAppDataClient.buildSignInIntent(context)) },
+                        onClick = {
+                            MulicDriveAppDataClient.prepareFreshSignInIntent(context) { intent ->
+                                signInLauncher.launch(intent)
+                            }
+                        },
                     ),
                 )
             } else {
@@ -199,7 +242,11 @@ internal fun MulicCloudSyncSection(database: MusicDatabase) {
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                     }.onFailure { error ->
-                                        Toast.makeText(context, error.message ?: signInFailedText, Toast.LENGTH_LONG).show()
+                                        if (error is DriveConsentRequiredException) {
+                                            consentLauncher.launch(error.consentIntent)
+                                        } else {
+                                            Toast.makeText(context, error.message ?: signInFailedText, Toast.LENGTH_LONG).show()
+                                        }
                                     }
                             }
                         },
