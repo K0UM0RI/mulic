@@ -11,6 +11,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Tasks
 import com.metrolist.shared.network.sharedOkHttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -134,6 +135,27 @@ internal object MulicDriveAppDataClient {
         GoogleSignIn.getClient(context, signInOptions()).signOut()
     }
 
+    private fun resolveAccount(
+        context: Context,
+        accountOverride: Account? = null,
+    ): Account? {
+        if (accountOverride != null) return accountOverride
+        GoogleSignIn.getLastSignedInAccount(context)?.account?.let { return it }
+        return runCatching {
+            Tasks.await(GoogleSignIn.getClient(context, signInOptions()).silentSignIn())?.account
+        }.getOrNull()
+    }
+
+    suspend fun trySilentSignIn(context: Context): DriveSignInSuccess? =
+        withContext(Dispatchers.IO) {
+            val existing =
+                GoogleSignIn.getLastSignedInAccount(context)
+                    ?: runCatching { Tasks.await(GoogleSignIn.getClient(context, signInOptions()).silentSignIn()) }.getOrNull()
+            val email = existing?.email?.takeIf(String::isNotBlank) ?: return@withContext null
+            if (!GoogleSignIn.hasPermissions(existing, Scope(DRIVE_APPDATA_SCOPE))) return@withContext null
+            DriveSignInSuccess(email = email, account = existing.account)
+        }
+
     private suspend fun fetchAccessToken(
         context: Context,
         accountOverride: Account? = null,
@@ -141,8 +163,7 @@ internal object MulicDriveAppDataClient {
     ): String =
         withContext(Dispatchers.IO) {
             val account =
-                accountOverride
-                    ?: GoogleSignIn.getLastSignedInAccount(context)?.account
+                resolveAccount(context, accountOverride)
                     ?: throw IOException("Google Drive session expired. Please reconnect your account.")
             val scope = "oauth2:$DRIVE_APPDATA_SCOPE"
             try {
