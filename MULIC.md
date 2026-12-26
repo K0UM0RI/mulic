@@ -18,7 +18,7 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 
 1. **Phase 1 (Done):** Custom identity, isolated `MulicConfig` / `MulicFeatures` scaffold, updater pointed at `K0UM0RI/mulic`, free `ubuntu-latest` signed GitHub Actions release workflow.
 2. **Phase 2 (Done):** Spotify-style layout defaults (keeping Metrolist's M3 theme for easy merges), 1-tap Offline Mode toggle, Spotify-style Library filter order, bloat hidden via `MulicFeatures` flags, 1-tap sleep timer presets with fade-out enabled by default.
-3. **Phase 3:** Full-playlist persisted Fisher-Yates shuffle + strict offline mode filtering.
+3. **Phase 3 (Done):** Unbiased Fisher-Yates `TrueShuffleEngine`, anti-repeat start/reshuffle, strict offline playable filtering, and instant offline big-playlist loading with unit tests.
 4. **Phase 4:** Queue offline listens in Room and replay YouTube watch-history pings via `WorkManager` once back online.
 5. **Phase 5:** Custom listening stats synced to Google Drive's hidden `appDataFolder` (`drive.appdata`, native Android Google Account Picker, zero embedded secrets).
 

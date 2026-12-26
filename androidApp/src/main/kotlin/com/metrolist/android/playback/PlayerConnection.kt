@@ -29,6 +29,8 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.mulic.MulicFeatures
+import com.metrolist.shared.mulic.TrueShuffleEngine
 import com.metrolist.shared.playback.CACHED_AUDIO_PROFILE_ID
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
@@ -51,6 +53,7 @@ import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.normalizePlaybackTempo
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -1041,9 +1044,53 @@ class PlayerConnection(
     ) {
         val playableSongs = playableQueueSongs(songs)
         if (playableSongs.isEmpty()) return
+        if (!MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
+            playQueue(
+                playableSongs,
+                playableSongs.indices.random(),
+                queueTitle,
+                finite,
+                shuffleModeEnabled = true,
+                playlistPage = playlistPage,
+                songsOnly = songsOnly,
+                startVideo = false,
+            )
+            return
+        }
+        if (!PlaybackNetworkStateStore.current.connected) {
+            Settings.shared.pendingContinuePlayback = false
+            val generation = reserveExplicitPlaybackGeneration()
+            playWhenConnected(generation) {
+                scope.launch {
+                    val availableIds =
+                        withContext(Dispatchers.IO) {
+                            musicService
+                                ?.offlinePlayableSongIds(playableSongs.mapTo(mutableSetOf()) { it.id })
+                                .orEmpty()
+                        }
+                    if (generation != explicitPlaybackGeneration) return@launch
+                    val filtered = TrueShuffleEngine.filterOfflinePlayable(playableSongs, availableIds)
+                    val targetSongs = filtered.ifEmpty { playableSongs }
+                    val startIndex = TrueShuffleEngine.pickStartIndex(targetSongs, avoidSongId = _currentSong.value?.id)
+                    playConnectedQueue(
+                        generation,
+                        targetSongs,
+                        startIndex,
+                        queueTitle,
+                        finite,
+                        shuffleModeEnabled = true,
+                        playlistPage = null,
+                        songsOnly = songsOnly,
+                        startVideo = false,
+                    )
+                }
+            }
+            return
+        }
+        val startIndex = TrueShuffleEngine.pickStartIndex(playableSongs, avoidSongId = _currentSong.value?.id)
         playQueue(
             playableSongs,
-            playableSongs.indices.random(),
+            startIndex,
             queueTitle,
             finite,
             shuffleModeEnabled = true,

@@ -1,6 +1,8 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.mulic.MulicFeatures
+import com.metrolist.shared.mulic.TrueShuffleEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -469,12 +471,33 @@ class MusicQueue {
         val queued = queuedAhead(remaining)
         val (first, upcoming) = remaining.partition { it in queued }
         isShuffled = !isShuffled
+        val avoidFirstId = prefix.lastOrNull()?.song?.id
         displayedEntries =
             prefix +
-            (if (isShuffled) first.shuffled() else first) +
+            (
+                if (isShuffled) {
+                    if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
+                        TrueShuffleEngine.fisherYatesShuffle(first)
+                    } else {
+                        first.shuffled()
+                    }
+                } else {
+                    first
+                }
+            ) +
             if (isShuffled) {
                 val (recommendations, explicit) = upcoming.partition { it.song.queueSourceTitle.isRecommendationGeneratedQueueSource() }
-                explicit.shuffled() + recommendations
+                val shuffledExplicit =
+                    if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
+                        TrueShuffleEngine.shuffleAvoidingFirst(
+                            items = explicit,
+                            avoidFirstKey = avoidFirstId,
+                            keyOf = { it.song.id },
+                        )
+                    } else {
+                        explicit.shuffled()
+                    }
+                shuffledExplicit + recommendations
             } else {
                 upcoming
             }

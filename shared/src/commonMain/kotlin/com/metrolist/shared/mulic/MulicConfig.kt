@@ -31,7 +31,7 @@ object MulicFeatures {
     const val HIDE_BLOAT_FEATURES = true
 
     /** Phase 3: Full-playlist persisted Fisher-Yates shuffle with strict offline filtering. */
-    const val TRUE_OFFLINE_SHUFFLE = false
+    const val TRUE_OFFLINE_SHUFFLE = true
 
     /** Phase 4: Queue offline listens in Room and replay YouTube watch-history pings when online. */
     const val OFFLINE_YOUTUBE_HISTORY_SYNC = false

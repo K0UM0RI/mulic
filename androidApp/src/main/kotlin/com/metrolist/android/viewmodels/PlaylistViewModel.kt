@@ -50,6 +50,7 @@ import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.model.preservePlaylistOccurrenceMappings
 import com.metrolist.shared.model.selectionReorderMoves
 import com.metrolist.shared.model.withNavigationThumbnail
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.playlist.deleteStoredPlaylist
@@ -311,6 +312,14 @@ class PlaylistViewModel(
                         }
 
                         val hadCachedPlaylist = loadLocalPlaylist(id, preferBrowseId = true)
+                        if (MulicFeatures.TRUE_OFFLINE_SHUFFLE &&
+                            !forceRefresh &&
+                            !PlaybackNetworkStateStore.current.connected &&
+                            hadCachedPlaylist &&
+                            _songs.value.isNotEmpty()
+                        ) {
+                            return@launch
+                        }
                         val stored = database.dao().findPlaylistEntity(id)
                         if (!forceRefresh && PlaybackNetworkStateStore.current.connected && hadCachedPlaylist &&
                             stored?.hasCompleteStoredSongs(_durationSongs.value) == true
@@ -473,6 +482,7 @@ class PlaylistViewModel(
     }
 
     private suspend fun completePage(): List<SongItem> {
+        if (MulicFeatures.TRUE_OFFLINE_SHUFFLE && !PlaybackNetworkStateStore.current.connected) return _songs.value
         val initial = _page.value?.takeIf { it.hasMore } ?: return _songs.value
         val page =
             withContext(Dispatchers.IO) {
