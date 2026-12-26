@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.settings_updates_available_description
 import com.metrolist.shared.generated.resources.updates_no_updates
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
@@ -360,8 +361,10 @@ fun SettingsScreen(
             add(SettingsPageId.PLAYER_ARTWORK)
             add(SettingsPageId.MINI_PLAYER_STYLE)
             add(SettingsPageId.LYRICS_SOURCES)
-            add(SettingsPageId.LYRICS_AI_TRANSLATION)
-            add(SettingsPageId.LYRICS_ROMANIZATION)
+            if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
+                add(SettingsPageId.LYRICS_AI_TRANSLATION)
+                add(SettingsPageId.LYRICS_ROMANIZATION)
+            }
             add(SettingsPageId.HIDDEN_HOME_ITEMS)
             add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             add(SettingsPageId.BLOCKED_ARTISTS)

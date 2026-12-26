@@ -110,6 +110,7 @@ import com.metrolist.shared.model.isSystemPlaylist
 import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.model.thumbnailAspectRatio
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -824,9 +825,21 @@ private fun LibraryHeader(
             }
 
             else -> {
-                LibraryFilter.entries
-                    .filterNot { it == LibraryFilter.TRACKS || (it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts) } +
-                    LibraryFilter.TRACKS
+                if (MulicFeatures.SPOTIFY_LAYOUT) {
+                    listOfNotNull(
+                        LibraryFilter.PLAYLISTS,
+                        LibraryFilter.DOWNLOADED,
+                        LibraryFilter.LIKED,
+                        LibraryFilter.ALBUMS,
+                        LibraryFilter.ARTISTS,
+                        LibraryFilter.PODCASTS.takeUnless { Settings.shared.hidePodcasts },
+                        LibraryFilter.TRACKS,
+                    )
+                } else {
+                    LibraryFilter.entries
+                        .filterNot { it == LibraryFilter.TRACKS || (it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts) } +
+                        LibraryFilter.TRACKS
+                }
             }
         }
     val visibleFilter = selectedFilter.takeIf { it in filterOptions }

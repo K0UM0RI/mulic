@@ -242,6 +242,7 @@ import com.metrolist.shared.constants.SleepTimerDefaultFinishCurrentSongKey
 import com.metrolist.shared.constants.SleepTimerDefaultMinutesKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.constants.SongShareLinkKey
 import com.metrolist.shared.constants.SonosphereEnabledKey
 import com.metrolist.shared.constants.SonosphereTokenKey
@@ -405,7 +406,7 @@ class Settings(
     var explicitOnly by preference(ExplicitOnlyKey, false)
     var hideVideoSongs by preference(false)
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey, false)
-    var hidePodcasts by preference(false)
+    var hidePodcasts by preference(MulicFeatures.HIDE_BLOAT_FEATURES)
     var hidePlaylistRecommendations by preference(HidePlaylistRecommendationsKey, false)
     var hideShortSongs by preference(HideShortSongsKey, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey, 30)
@@ -512,7 +513,7 @@ class Settings(
     var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
     var multilineSongTitles by preference(MultilineSongTitlesKey, false)
     var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
-    var slimNavBar by preference(SlimNavBarKey, false)
+    var slimNavBar by preference(SlimNavBarKey, MulicFeatures.SPOTIFY_LAYOUT)
     var floatingNavBar by preference(FloatingNavBarKey, false)
     var floatingTopBar by preference(FloatingTopBarKey, false)
     var floatingSearch by preference(false)
@@ -886,7 +887,7 @@ class Settings(
     var lastFmUsername by preference("")
     var lastFmSession by preference("")
     var lastFmSessionExpired by preference(false)
-    var lastFmEnabled by preference(true)
+    var lastFmEnabled by preference(!MulicFeatures.HIDE_BLOAT_FEATURES)
     var lastFmUseNowPlaying by preference(true)
     var lastFmActivityEnabled by preference(true)
     var lastFmDelayPercent by preference(0.5f)
@@ -917,7 +918,7 @@ class Settings(
     var pendingScrobblesJson by preference("[]")
     var corruptPendingScrobblesJson by preference("")
     var systemInDarkTheme by preference(false)
-    var listenTogetherEnabled by preference(ListenTogetherEnabledKey, true)
+    var listenTogetherEnabled by preference(ListenTogetherEnabledKey, !MulicFeatures.HIDE_BLOAT_FEATURES)
     var listenTogetherDesktopSession by preference("")
     var listenTogetherUsername by preference("")
     var listenTogetherServerUrl by preference(DEFAULT_LISTEN_TOGETHER_SERVER_URL)
@@ -1074,7 +1075,7 @@ class Settings(
     var lastRemoteLibraryItemKeysJson by preference(LastRemoteLibraryItemKeysJsonKey, "[]")
     var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey, "[]")
     var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey, "[]")
-    var libraryGridView by preference(true)
+    var libraryGridView by preference(!MulicFeatures.SPOTIFY_LAYOUT)
     private var libraryViewsByFilterJson by preference(LibraryViewsByFilterKey, "{}")
 
     fun libraryGridView(
@@ -1576,7 +1577,9 @@ class Settings(
         sectionKey: String,
         legacyTitle: String = sectionKey,
         legacyKey: String? = null,
-    ): Boolean = savedHomeSectionVisibility(sectionKey, legacyTitle, legacyKey) ?: !showOnlySelectedHomeSections
+    ): Boolean =
+        savedHomeSectionVisibility(sectionKey, legacyTitle, legacyKey)
+            ?: (!showOnlySelectedHomeSections && !MulicFeatures.isHomeSectionHiddenByDefault(sectionKey))
 
     // Speed Dial draws from other sections. Only an explicit hide should exclude their items.
     internal fun canRecommendFromHomeSection(

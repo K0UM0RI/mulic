@@ -6290,4 +6290,8 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <!-- Mulic -->
+    <string name="mulic_sleep_preset_minutes" translatable="false">%1$dm</string>
+    <string name="mulic_sleep_preset_hours" translatable="false">%1$dh</string>
+    <string name="mulic_offline_mode_toggle">Toggle offline mode</string>
 </resources>

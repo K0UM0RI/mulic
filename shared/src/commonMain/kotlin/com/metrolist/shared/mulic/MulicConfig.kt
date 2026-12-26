@@ -25,10 +25,10 @@ object MulicConfig {
  */
 object MulicFeatures {
     /** Phase 2: Spotify-inspired navigation and library/home layout using Metrolist's M3 theme. */
-    const val SPOTIFY_LAYOUT = false
+    const val SPOTIFY_LAYOUT = true
 
     /** Phase 2: Hide unused bloat (Listen Together, Discord RPC, Last.fm, Shazam, Explore, etc.). */
-    const val HIDE_BLOAT_FEATURES = false
+    const val HIDE_BLOAT_FEATURES = true
 
     /** Phase 3: Full-playlist persisted Fisher-Yates shuffle with strict offline filtering. */
     const val TRUE_OFFLINE_SHUFFLE = false
@@ -38,4 +38,10 @@ object MulicFeatures {
 
     /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
     const val DRIVE_APPDATA_STATS_SYNC = false
+
+    val DEFAULT_HIDDEN_HOME_SECTIONS: Set<String> = setOf("podcasts", "trending", "album_charts")
+
+    fun isHomeSectionHiddenByDefault(sectionKey: String): Boolean = HIDE_BLOAT_FEATURES && sectionKey in DEFAULT_HIDDEN_HOME_SECTIONS
+
+    val SLEEP_TIMER_PRESET_MINUTES: List<Int> = listOf(5, 15, 30, 45, 60)
 }

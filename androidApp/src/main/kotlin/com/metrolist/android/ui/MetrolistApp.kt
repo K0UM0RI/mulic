@@ -61,6 +61,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -277,6 +278,7 @@ import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.offline_mode
+import com.metrolist.shared.generated.resources.mulic_offline_mode_toggle
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
@@ -293,6 +295,8 @@ import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.mulic.MulicFeatures
+import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.musiclink.parseExternalMusicLink
 import com.metrolist.shared.playback.LocalPlayerSession
@@ -734,14 +738,17 @@ fun MetrolistApp(
             mutableStateOf(AndroidListenTogetherManager.currentManager)
         }
         LaunchedEffect(playerConnection, currentRoute) {
-            if (listenTogetherManager != null || Settings.shared.listenTogetherDesktopSession.isNotBlank() ||
-                currentRoute in
-                setOf(
-                    Screen.ListenTogether,
-                    Screen.ListenTogetherSettings,
-                    Screen.ListenTogetherServer,
-                    Screen.ListenTogetherBlockedUsers,
-                    Screen.ListenTogetherLogs,
+            if (!MulicFeatures.HIDE_BLOAT_FEATURES &&
+                (
+                    listenTogetherManager != null || Settings.shared.listenTogetherDesktopSession.isNotBlank() ||
+                        currentRoute in
+                        setOf(
+                            Screen.ListenTogether,
+                            Screen.ListenTogetherSettings,
+                            Screen.ListenTogetherServer,
+                            Screen.ListenTogetherBlockedUsers,
+                            Screen.ListenTogetherLogs,
+                        )
                 )
             ) {
                 listenTogetherManager = AndroidListenTogetherManager.initialize(context, playerConnection)
@@ -1475,7 +1482,7 @@ fun MetrolistApp(
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
                                 containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-                                onSearchLongClick = { navigator.openRecognition() },
+                                onSearchLongClick = { if (!MulicFeatures.HIDE_BLOAT_FEATURES) navigator.openRecognition() },
                                 floatingNavigation = useFloatingNavBar,
                                 onFloatingNavigationOccupiedHeightChanged = {
                                     floatingNavBarHeight = it
@@ -1647,6 +1654,36 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
+                                                    if (MulicFeatures.SPOTIFY_LAYOUT &&
+                                                        displayedTopBarRoute in setOf(Screen.Home, Screen.Library)
+                                                    ) {
+                                                        val offlineActive = Settings.shared.offlineMode != OfflineMode.OFF
+                                                        TopBarIconButton(
+                                                            floating = useFloatingTopBar,
+                                                            onClick = {
+                                                                Settings.shared.offlineMode =
+                                                                    if (offlineActive) OfflineMode.OFF else OfflineMode.NO_INTERNET
+                                                            },
+                                                            modifier =
+                                                                Modifier.tvFocusHighlight(
+                                                                    CircleShape,
+                                                                    scale = 1.08f,
+                                                                    bringIntoView = false,
+                                                                ),
+                                                        ) {
+                                                            Icon(
+                                                                MetrolistIcons.Outlined.CloudOff,
+                                                                contentDescription = stringResource(Res.string.mulic_offline_mode_toggle),
+                                                                tint =
+                                                                    if (offlineActive) {
+                                                                        MaterialTheme.colorScheme.primary
+                                                                    } else {
+                                                                        LocalContentColor.current
+                                                                    },
+                                                                modifier = Modifier.size(24.dp),
+                                                            )
+                                                        }
+                                                    }
                                                     if (displayedTopBarRoute == Screen.Library) {
                                                         LibraryDownloadsTopBarAction(
                                                             downloadManager = downloadManager,
@@ -1672,7 +1709,10 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    if (Settings.shared.listenTogetherEnabled && Screen.ListenTogether !in railScreens) {
+                                                    if (!MulicFeatures.HIDE_BLOAT_FEATURES &&
+                                                        Settings.shared.listenTogetherEnabled &&
+                                                        Screen.ListenTogether !in railScreens
+                                                    ) {
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
                                                             onClick = { navigator.navigate(Screen.ListenTogether) },

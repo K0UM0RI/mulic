@@ -79,6 +79,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.mulic_sleep_preset_hours
+import com.metrolist.shared.generated.resources.mulic_sleep_preset_minutes
 import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_cancel
@@ -95,6 +97,7 @@ import com.metrolist.shared.generated.resources.sleep_timer_minute
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.sleep_timer_separator
 import com.metrolist.shared.generated.resources.start
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
@@ -174,6 +177,31 @@ fun SleepTimerDialog(
                             if (quickStop == null) 1f else 0.38f,
                             MaterialTheme.motionScheme.fastEffectsSpec(),
                         )
+                        if (MulicFeatures.SPOTIFY_LAYOUT) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MulicFeatures.SLEEP_TIMER_PRESET_MINUTES.forEach { presetMinutes ->
+                                    val presetLabel =
+                                        if (presetMinutes % 60 == 0) {
+                                            stringResource(Res.string.mulic_sleep_preset_hours, presetMinutes / 60)
+                                        } else {
+                                            stringResource(Res.string.mulic_sleep_preset_minutes, presetMinutes)
+                                        }
+                                    ExpressiveFilterChip(
+                                        selected = quickStop == null && wheelMinutes == presetMinutes,
+                                        onClick = {
+                                            quickStopIndex = -1
+                                            scope.launch { hours.animateScrollToOption(presetMinutes / 60) }
+                                            scope.launch { minutes.animateScrollToOption(presetMinutes % 60) }
+                                        },
+                                        label = { Text(presetLabel, maxLines = 1) },
+                                    )
+                                }
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = wheelAlpha },
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
