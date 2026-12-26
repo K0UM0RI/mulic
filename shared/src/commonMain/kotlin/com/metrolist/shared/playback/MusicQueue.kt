@@ -472,26 +472,31 @@ class MusicQueue {
         val (first, upcoming) = remaining.partition { it in queued }
         isShuffled = !isShuffled
         val avoidFirstId = prefix.lastOrNull()?.song?.id
+        val shuffledFirst =
+            if (isShuffled) {
+                if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
+                    TrueShuffleEngine.shuffleAvoidingFirst(
+                        items = first,
+                        avoidFirstKey = avoidFirstId,
+                        keyOf = { it.song.id },
+                    )
+                } else {
+                    first.shuffled()
+                }
+            } else {
+                first
+            }
         displayedEntries =
             prefix +
-            (
-                if (isShuffled) {
-                    if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
-                        TrueShuffleEngine.fisherYatesShuffle(first)
-                    } else {
-                        first.shuffled()
-                    }
-                } else {
-                    first
-                }
-            ) +
+            shuffledFirst +
             if (isShuffled) {
                 val (recommendations, explicit) = upcoming.partition { it.song.queueSourceTitle.isRecommendationGeneratedQueueSource() }
+                val avoidExplicitId = shuffledFirst.lastOrNull()?.song?.id ?: avoidFirstId
                 val shuffledExplicit =
                     if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
                         TrueShuffleEngine.shuffleAvoidingFirst(
                             items = explicit,
-                            avoidFirstKey = avoidFirstId,
+                            avoidFirstKey = avoidExplicitId,
                             keyOf = { it.song.id },
                         )
                     } else {

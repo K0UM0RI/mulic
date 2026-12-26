@@ -206,6 +206,7 @@ class PlayerConnection(
     val playbackCommands: Flow<Long> get() = _isConnected.flatMapLatest { musicService?.playbackCommands ?: flowOf(0L) }
 
     private var queueUndo: QueueUndo? = null
+    private var pauseCommandRevision = 0L
     internal val explicitPlaybackGeneration: Long get() = PlaybackSelections.current
     private var playlistRequestJob: Job? = null
 
@@ -1035,6 +1036,9 @@ class PlayerConnection(
             }
     }
 
+    private fun currentPlaybackSongId(): String? =
+        musicService?.player?.currentSong?.value?.id ?: _currentSong.value?.id
+
     fun shuffleQueue(
         songs: List<SongItem>,
         queueTitle: String? = null,
@@ -1061,6 +1065,8 @@ class PlayerConnection(
             Settings.shared.pendingContinuePlayback = false
             val generation = reserveExplicitPlaybackGeneration()
             playWhenConnected(generation) {
+                val initialCommandGeneration = playbackCommandGeneration
+                val initialPauseRevision = pauseCommandRevision
                 scope.launch {
                     val availableIds =
                         withContext(Dispatchers.IO) {
@@ -1069,9 +1075,13 @@ class PlayerConnection(
                                 .orEmpty()
                         }
                     if (generation != explicitPlaybackGeneration) return@launch
+                    val pausedDuringLookup =
+                        (pauseCommandRevision != initialPauseRevision || playbackCommandGeneration != initialCommandGeneration) &&
+                            !wantsPlayback
                     val filtered = TrueShuffleEngine.filterOfflinePlayable(playableSongs, availableIds)
-                    val targetSongs = filtered.ifEmpty { playableSongs }
-                    val startIndex = TrueShuffleEngine.pickStartIndex(targetSongs, avoidSongId = _currentSong.value?.id)
+                    val queueUnchanged = filtered.isEmpty() || filtered.size == playableSongs.size
+                    val targetSongs = if (queueUnchanged) playableSongs else filtered
+                    val startIndex = TrueShuffleEngine.pickStartIndex(targetSongs, avoidSongId = currentPlaybackSongId())
                     playConnectedQueue(
                         generation,
                         targetSongs,
@@ -1079,25 +1089,31 @@ class PlayerConnection(
                         queueTitle,
                         finite,
                         shuffleModeEnabled = true,
-                        playlistPage = null,
+                        playlistPage = playlistPage.takeIf { queueUnchanged },
                         songsOnly = songsOnly,
                         startVideo = false,
+                        startPlaying = if (pausedDuringLookup) false else null,
                     )
                 }
             }
             return
         }
-        val startIndex = TrueShuffleEngine.pickStartIndex(playableSongs, avoidSongId = _currentSong.value?.id)
-        playQueue(
-            playableSongs,
-            startIndex,
-            queueTitle,
-            finite,
-            shuffleModeEnabled = true,
-            playlistPage = playlistPage,
-            songsOnly = songsOnly,
-            startVideo = false,
-        )
+        Settings.shared.pendingContinuePlayback = false
+        val generation = reserveExplicitPlaybackGeneration()
+        playWhenConnected(generation) {
+            val startIndex = TrueShuffleEngine.pickStartIndex(playableSongs, avoidSongId = currentPlaybackSongId())
+            playConnectedQueue(
+                generation,
+                playableSongs,
+                startIndex,
+                queueTitle,
+                finite,
+                shuffleModeEnabled = true,
+                playlistPage = playlistPage,
+                songsOnly = songsOnly,
+                startVideo = false,
+            )
+        }
     }
 
     fun playQueue(
@@ -1154,10 +1170,18 @@ class PlayerConnection(
         if (songs.isEmpty()) return
         playWhenConnected(generation) {
             Settings.shared.pendingContinuePlayback = false
+            val startIndex =
+                if (shuffle && MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
+                    TrueShuffleEngine.pickStartIndex(songs, avoidSongId = currentPlaybackSongId())
+                } else if (shuffle) {
+                    songs.indices.random()
+                } else {
+                    0
+                }
             playConnectedQueue(
                 generation,
                 songs,
-                startIndex = if (shuffle) songs.indices.random() else 0,
+                startIndex = startIndex,
                 queueTitle = null,
                 finite = true,
                 shuffleModeEnabled = shuffle,
@@ -1379,12 +1403,14 @@ class PlayerConnection(
         Settings.shared.pendingContinuePlayback = false
         if (deferUntilConnected { setPlayback(requested) }) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (requested == false) pauseCommandRevision++
         val service = musicService ?: return
         val casting = service.castManager.state.value
         val current = if (casting.isConnected) casting.isPlaying else service.player.wantsPlayback
         // Only local playback has immediate intent. Remote reports can lag several commands.
         if (requested == current && !casting.isConnected && !AndroidDeviceConnect.manager.remote.hasActiveOrPendingSession) return
         val playing = requested ?: !current
+        if (!playing) pauseCommandRevision++
         val action = if (playing) DcPlaybackAction.PLAY else DcPlaybackAction.PAUSE
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action), expectedQueue = _queueSnapshot.value)) return
         if (casting.isConnected) {
