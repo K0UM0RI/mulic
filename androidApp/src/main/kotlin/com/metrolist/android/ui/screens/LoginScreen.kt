@@ -3,6 +3,7 @@
 package com.metrolist.android.ui.screens
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -19,6 +20,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,14 +67,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.metrolist.android.mulic.DriveConsentRequiredException
+import com.metrolist.android.mulic.DriveSignInResult
+import com.metrolist.android.mulic.MulicDriveAppDataClient
+import com.metrolist.android.mulic.MulicDriveStatsSyncManager
 import com.metrolist.android.mulic.MulicDriveSyncPrefs
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.accountDiscoveryAction
+import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.auth.singleAccountDataSyncId
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
 import com.metrolist.shared.generated.resources.back
@@ -91,6 +100,7 @@ import com.metrolist.shared.generated.resources.sign_in_to_youtube_music
 import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.generated.resources.token_login
 import com.metrolist.shared.generated.resources.tv_sign_in_warning
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AccountPickerList
@@ -118,6 +128,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -146,7 +157,7 @@ internal suspend fun awaitLoginAuthData(
     withTimeoutOrNull(5_000) {
         fun String?.configValue() = this?.takeUnless { it.isBlank() || it == "null" || it == "undefined" }
         val visitor = visitorData.await().configValue()
-        if (cookie.isNullOrEmpty() || !cookie.contains("SAPISID=") || visitor == null) return@withTimeoutOrNull null
+        if (cookie.isNullOrEmpty() || !hasSupportedYouTubeAuthCookie(cookie) || visitor == null) return@withTimeoutOrNull null
         AuthData(
             cookie,
             visitor,
@@ -215,7 +226,57 @@ fun LoginScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val database: MusicDatabase = koinInject()
     val authManager = AuthManager()
+
+    fun restartIntoApp() {
+        context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }?.let(context::startActivitySafely)
+    }
+
+    val driveConsentLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                scope.launch {
+                    MulicDriveStatsSyncManager.syncNow(context, database)
+                    restartIntoApp()
+                }
+            } else {
+                restartIntoApp()
+            }
+        }
+
+    val driveSignInLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            when (val parsed = MulicDriveAppDataClient.parseSignInResult(result.data)) {
+                is DriveSignInResult.Success -> {
+                    scope.launch {
+                        val outcome =
+                            MulicDriveStatsSyncManager.onAccountConnected(
+                                context,
+                                parsed.data.email,
+                                database,
+                                accountOverride = parsed.data.account,
+                            )
+                        val consentError = outcome.exceptionOrNull() as? DriveConsentRequiredException
+                        if (consentError != null) {
+                            driveConsentLauncher.launch(consentError.consentIntent)
+                        } else {
+                            restartIntoApp()
+                        }
+                    }
+                }
+
+                DriveSignInResult.Cancelled,
+                is DriveSignInResult.Failure,
+                -> {
+                    restartIntoApp()
+                }
+            }
+        }
     val coroutineScope = rememberCoroutineScope()
     var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
     var isLoading by remember { mutableStateOf(true) }
@@ -312,12 +373,27 @@ fun LoginScreen(
 
             if (isSwitchingChannel) {
                 onNavigateBack()
+            } else if (MulicFeatures.DRIVE_APPDATA_STATS_SYNC && MulicDriveSyncPrefs(context).connectedEmail == null) {
+                val silent = MulicDriveAppDataClient.trySilentSignIn(context)
+                if (silent != null) {
+                    val outcome =
+                        MulicDriveStatsSyncManager.onAccountConnected(
+                            context,
+                            silent.email,
+                            database,
+                            accountOverride = silent.account,
+                        )
+                    val consentError = outcome.exceptionOrNull() as? DriveConsentRequiredException
+                    if (consentError != null) {
+                        driveConsentLauncher.launch(consentError.consentIntent)
+                    } else {
+                        restartIntoApp()
+                    }
+                } else {
+                    driveSignInLauncher.launch(MulicDriveAppDataClient.buildSignInIntent(context))
+                }
             } else {
-                context.packageManager
-                    .getLaunchIntentForPackage(context.packageName)
-                    ?.apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    }?.let(context::startActivitySafely)
+                restartIntoApp()
             }
         } catch (e: CancellationException) {
             throw e
