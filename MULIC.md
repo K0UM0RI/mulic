@@ -24,6 +24,32 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 4. **Phase 4 (Done):** Offline YouTube watch-history queuing enabled by default + `MulicOfflineHistoryBridge` and `WorkManager` background replay worker (`MulicOfflineHistorySyncWorker`) feeding offline listens back into YTM Recap & suggestions.
 5. **Phase 5 (Done):** Custom listening stats synced to Google Drive's hidden `appDataFolder` (`drive.appdata`, native Android Google Account Picker via `play-services-auth`, zero embedded secrets, rolling snapshots, conflict-free merge + unit tests).
 
+## Automated Update & Release Pipeline
+
+Run these one-line commands from the repo root on Windows PowerShell:
+
+- **Preflight & integrity check:**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -CheckOnly
+  ```
+- **Preview an upstream sync without merging:**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\mulic_upstream_sync.ps1 -DryRun
+  ```
+- **Preview the next patch release (no files modified, nothing pushed):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -BumpPatch -DryRun
+  ```
+- **Cut a signed release (triggers in-app self-updater on installed phones):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -BumpPatch
+  ```
+  Automatically bumps `gradle.properties` (`chore(mulic): bump appVersion`), updates `docs/` + `MULIC.md` (`docs(mulic): update site and docs`), pushes `mulic` and tag `v<X.Y.Z>`, auto-generates release notes from git commits in GitHub Actions, watches CI, and verifies `Mulic.apk` + GitHub Pages.
+- **Sync upstream & run a non-publishing CI test build:**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -SyncUpstream -TestBuildOnly
+  ```
+
 ## Upstream Sync Workflow
 
 ```powershell
