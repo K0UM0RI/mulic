@@ -11,7 +11,7 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 - **Upstream Remote:** `upstream` → `https://github.com/MetrolistGroup/Metrolist.git`
 - **Fork Remote:** `origin` → `https://github.com/K0UM0RI/mulic.git`
 - **Landing Page & Legal:** [k0um0ri.github.io/mulic](https://k0um0ri.github.io/mulic/) ([Privacy](https://k0um0ri.github.io/mulic/privacy.html) · [Terms](https://k0um0ri.github.io/mulic/terms.html))
-- **Latest Signed Release:** [v14.2.1](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.1) (`Mulic.apk`)
+- **Latest Signed Release:** [v14.2.2](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.2) (`Mulic.apk`)
 - **Isolated Mulic Code:** `shared/src/commonMain/kotlin/com/metrolist/shared/mulic/` (`MulicConfig.kt`)
 - **In-App Updater:** points to `K0UM0RI/mulic` GitHub Releases (`Mulic.apk`)
 - **Crash Reporting:** upstream Sentry telemetry disabled (`includeCrashReporting = false`)
