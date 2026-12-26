@@ -39,6 +39,9 @@ object MulicFeatures {
     /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
     const val DRIVE_APPDATA_STATS_SYNC = true
 
+    /** Keep UI locked to English while preserving upstream locale folders on disk for conflict-free merges. */
+    const val ENGLISH_ONLY_UI = true
+
     val DEFAULT_HIDDEN_HOME_SECTIONS: Set<String> = setOf("podcasts", "trending", "album_charts")
 
     fun isHomeSectionHiddenByDefault(sectionKey: String): Boolean = HIDE_BLOAT_FEATURES && sectionKey in DEFAULT_HIDDEN_HOME_SECTIONS

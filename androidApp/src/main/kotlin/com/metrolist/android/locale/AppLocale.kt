@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.core.content.edit
 import com.metrolist.android.BuildConfig
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.canonicalAppLanguageTag
 import com.metrolist.shared.utils.SystemLocale
@@ -45,6 +46,16 @@ object AppLocale {
         value: String?,
     ) {
         SystemLocale.current = systemLocale(context)
+        if (MulicFeatures.ENGLISH_ONLY_UI) {
+            val english = Locale.ENGLISH
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val manager = context.getSystemService(LocaleManager::class.java)
+                val locales = LocaleList(english)
+                if (manager.applicationLocales != locales) manager.applicationLocales = locales
+            }
+            Locale.setDefault(english)
+            return
+        }
         val normalized = normalize(value)
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (preferences.getString(LANGUAGE, SYSTEM) != normalized) {
@@ -64,8 +75,13 @@ object AppLocale {
     @SuppressLint("AppBundleLocaleChanges")
     fun wrap(context: Context): Context {
         SystemLocale.current = systemLocale(context)
-        val saved = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(LANGUAGE, SYSTEM)
-        val locale = resolveSelectedLocale(saved, BuildConfig.BUNDLED_LANGUAGE_TAGS) ?: return context
+        val locale =
+            if (MulicFeatures.ENGLISH_ONLY_UI) {
+                Locale.ENGLISH
+            } else {
+                val saved = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(LANGUAGE, SYSTEM)
+                resolveSelectedLocale(saved, BuildConfig.BUNDLED_LANGUAGE_TAGS) ?: return context
+            }
         Locale.setDefault(locale)
         // Inherit display and font settings from the launching window.
         val configuration = Configuration().apply { fontScale = 0f }

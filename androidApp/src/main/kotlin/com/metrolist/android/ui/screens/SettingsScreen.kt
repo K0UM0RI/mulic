@@ -466,13 +466,17 @@ fun SettingsScreen(
                             },
                         ),
                     hostChoices =
-                        mapOf(
-                            SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
-                            SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
-                            SettingsHostChoice.APP_LANGUAGE to contentLanguageChoices,
-                            SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
-                            SettingsHostChoice.APP_ICON to appIconChoices,
-                        ),
+                        buildMap {
+                            put(SettingsHostChoice.CONTENT_LANGUAGE, contentLanguageChoices)
+                            put(SettingsHostChoice.CONTENT_COUNTRY, contentCountryChoices)
+                            if (!MulicFeatures.ENGLISH_ONLY_UI) {
+                                put(SettingsHostChoice.APP_LANGUAGE, contentLanguageChoices)
+                            }
+                            if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
+                                put(SettingsHostChoice.LYRICS_TARGET_LANGUAGE, lyricsTargetLanguageChoices)
+                            }
+                            put(SettingsHostChoice.APP_ICON, appIconChoices)
+                        },
                     onAppIconClick = {
                         availableAppIcons = getAvailableAppIcons(context)
                         showAppIconDialog = true
