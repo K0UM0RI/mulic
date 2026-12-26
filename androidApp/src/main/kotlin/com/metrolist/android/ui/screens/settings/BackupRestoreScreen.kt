@@ -1861,6 +1861,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         title = stringResource(Res.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
     ) {
+        MulicCloudSyncSection(database = database)
         val frequency = AutoBackupFrequency.fromSetting(appSettings.autoBackupFrequency)
         SettingsSubScreenGroup(
             title = stringResource(Res.string.automatic_backup),

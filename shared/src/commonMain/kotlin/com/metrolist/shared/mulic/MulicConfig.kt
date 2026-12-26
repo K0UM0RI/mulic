@@ -37,7 +37,7 @@ object MulicFeatures {
     const val OFFLINE_YOUTUBE_HISTORY_SYNC = true
 
     /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
-    const val DRIVE_APPDATA_STATS_SYNC = false
+    const val DRIVE_APPDATA_STATS_SYNC = true
 
     val DEFAULT_HIDDEN_HOME_SECTIONS: Set<String> = setOf("podcasts", "trending", "album_charts")
 

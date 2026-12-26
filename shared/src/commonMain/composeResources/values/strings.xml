@@ -6294,4 +6294,25 @@
     <string name="mulic_sleep_preset_minutes" translatable="false">%1$dm</string>
     <string name="mulic_sleep_preset_hours" translatable="false">%1$dh</string>
     <string name="mulic_offline_mode_toggle">Toggle offline mode</string>
+    <string name="mulic_offline_yt_history_title">Offline YouTube History</string>
+    <string name="mulic_offline_yt_history_desc">Queue offline plays and replay them to YouTube Music when online for Recap and recommendations.</string>
+    <string name="mulic_offline_yt_history_toggle">Queue offline listens</string>
+    <string name="mulic_offline_yt_history_toggle_desc">Automatically sync queued plays after reconnecting.</string>
+    <string name="mulic_offline_yt_history_sync_now">Sync YouTube history now</string>
+    <string name="mulic_offline_yt_history_pending">%1$d listen(s) queued for YouTube Recap</string>
+    <string name="mulic_offline_yt_history_all_synced">All offline listens synced</string>
+    <string name="mulic_offline_yt_history_synced_toast">Synced %1$d offline listen(s) to YouTube</string>
+    <string name="mulic_drive_sync_title">Google Drive Stats Sync</string>
+    <string name="mulic_drive_sync_desc">Stores listening stats in Google Drive's hidden appDataFolder using your Android Google account.</string>
+    <string name="mulic_drive_sync_connect">Connect Google Drive</string>
+    <string name="mulic_drive_sync_connect_desc">Pick an Android Google account (no passwords or secrets stored).</string>
+    <string name="mulic_drive_sync_connected">Connected as %1$s</string>
+    <string name="mulic_drive_sync_now">Sync stats now</string>
+    <string name="mulic_drive_sync_syncing">Syncing with Google Drive…</string>
+    <string name="mulic_drive_sync_summary">Synced %1$d plays (%2$d imported)</string>
+    <string name="mulic_drive_sync_auto">Auto-sync stats</string>
+    <string name="mulic_drive_sync_auto_desc">Sync automatically every 12 hours when connected to the internet.</string>
+    <string name="mulic_drive_sync_disconnect">Disconnect Google Drive</string>
+    <string name="mulic_drive_sync_disconnect_desc">Stop syncing stats and sign out of Google Drive.</string>
+    <string name="mulic_drive_sync_sign_in_failed">Google sign-in failed. Check your OAuth SHA-1 setup.</string>
 </resources>

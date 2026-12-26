@@ -1,0 +1,111 @@
+package com.metrolist.shared.mulic
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class MulicStatsSyncMergerTest {
+    private fun event(
+        songId: String,
+        playedAtEpochMs: Long,
+        title: String = "Song $songId",
+        artists: String = "Artist",
+        album: String? = null,
+        durationSeconds: Long? = 180L,
+        thumbnailUrl: String? = null,
+        playTimeMs: Long? = 60_000L,
+        source: String = "LOCAL",
+        token: String? = null,
+    ): MulicSyncedPlayEvent =
+        MulicSyncedPlayEvent(
+            songId = songId,
+            title = title,
+            artists = artists,
+            album = album,
+            durationSeconds = durationSeconds,
+            thumbnailUrl = thumbnailUrl,
+            playedAtEpochMs = playedAtEpochMs,
+            playTimeMs = playTimeMs,
+            source = source,
+            remoteFeedbackToken = token,
+        )
+
+    @Test
+    fun mergesDisjointDevicesWithoutDataLoss() {
+        val local = listOf(event("s1", 10_000L), event("s2", 20_000L))
+        val remote = listOf(event("s3", 30_000L), event("s4", 15_000L))
+
+        val result = MulicStatsSyncMerger.merge(local, remote)
+        assertEquals(listOf("s3", "s2", "s4", "s1"), result.mergedEvents.map { it.songId })
+        assertEquals(listOf("s3", "s4"), result.toImportLocally.map { it.songId })
+        assertTrue(result.hasLocalAdditions)
+        assertTrue(result.hasRemoteAdditions)
+    }
+
+    @Test
+    fun deduplicatesBySecondBucketAndTokenAndKeepsRicherMetadata() {
+        val local =
+            listOf(
+                event(
+                    songId = "s1",
+                    playedAtEpochMs = 10_100L,
+                    album = "Album A",
+                    playTimeMs = 120_000L,
+                    thumbnailUrl = null,
+                ),
+                event(songId = "s2", playedAtEpochMs = 50_000L, source = "YOUTUBE", token = "fb_123"),
+            )
+        val remote =
+            listOf(
+                event(
+                    songId = "s1",
+                    playedAtEpochMs = 10_900L,
+                    album = null,
+                    playTimeMs = 90_000L,
+                    thumbnailUrl = "https://example.com/art.jpg",
+                ),
+                event(songId = "s2", playedAtEpochMs = 99_000L, source = "YOUTUBE", token = "fb_123"),
+            )
+
+        val result = MulicStatsSyncMerger.merge(local, remote)
+        assertEquals(2, result.mergedEvents.size)
+        assertTrue(result.toImportLocally.isEmpty())
+        assertTrue(result.hasLocalAdditions)
+        val mergedS1 = result.mergedEvents.first { it.songId == "s1" }
+        assertEquals("Album A", mergedS1.album)
+        assertEquals(120_000L, mergedS1.playTimeMs)
+        assertEquals("https://example.com/art.jpg", mergedS1.thumbnailUrl)
+    }
+
+    @Test
+    fun handlesFreshDeviceRestoreAndFirstUpload() {
+        val remoteOnly = listOf(event("s1", 1_000L), event("s2", 2_000L))
+        val restore = MulicStatsSyncMerger.merge(emptyList(), remoteOnly)
+        assertEquals(2, restore.mergedEvents.size)
+        assertEquals(2, restore.toImportLocally.size)
+        assertFalse(restore.hasLocalAdditions)
+        assertTrue(restore.hasRemoteAdditions)
+
+        val localOnly = listOf(event("s3", 3_000L))
+        val upload = MulicStatsSyncMerger.merge(localOnly, emptyList())
+        assertEquals(1, upload.mergedEvents.size)
+        assertTrue(upload.toImportLocally.isEmpty())
+        assertTrue(upload.hasLocalAdditions)
+        assertFalse(upload.hasRemoteAdditions)
+    }
+
+    @Test
+    fun jsonRoundTripPreservesPayload() {
+        val payload =
+            MulicStatsSyncPayload(
+                schemaVersion = 1,
+                updatedAtEpochMs = 1_700_000_000_000L,
+                deviceId = "dev-1",
+                events = listOf(event("s1", 12_345L, album = "Test Album", token = "tok-1")),
+            )
+        val encoded = MulicStatsSyncMerger.encodePayload(payload)
+        val decoded = MulicStatsSyncMerger.decodePayload(encoded)
+        assertEquals(payload, decoded)
+    }
+}
