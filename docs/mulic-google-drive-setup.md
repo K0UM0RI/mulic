@@ -54,9 +54,9 @@ Wait ~2 minutes for Google's servers to propagate. No changes to your APK code o
 
 ---
 
-## Step 5: Connect Inside Mulic (Phase 5)
+## Step 5: Connect Inside Mulic
 
-Once Phase 5 is implemented, open **Settings → Stats Sync**, tap **Connect Google Drive**, and pick your Android Google account with one tap.
+Open **Settings → Backup and restore → Google Drive stats sync**, tap **Connect Google Drive**, and pick your Android Google account with one tap.
 *(Note: YouTube Music's own InnerTube API login still requires its one-time WebView session because Google does not issue `music.youtube.com` cookies through Android's native account picker.)*
 
 ### Troubleshooting

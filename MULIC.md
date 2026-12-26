@@ -9,7 +9,9 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 - **Upstream `namespace`:** kept as `com.metrolist.android` to avoid churn during merges
 - **Working Branch:** `mulic`
 - **Upstream Remote:** `upstream` → `https://github.com/MetrolistGroup/Metrolist.git`
-- **Fork Remote:** `origin` → `https://github.com/K0UM0RI/mulic.git` (once created)
+- **Fork Remote:** `origin` → `https://github.com/K0UM0RI/mulic.git`
+- **Landing Page & Legal:** [k0um0ri.github.io/mulic](https://k0um0ri.github.io/mulic/) ([Privacy](https://k0um0ri.github.io/mulic/privacy.html) · [Terms](https://k0um0ri.github.io/mulic/terms.html))
+- **Latest Signed Release:** [v14.2.1](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.1) (`Mulic.apk`)
 - **Isolated Mulic Code:** `shared/src/commonMain/kotlin/com/metrolist/shared/mulic/` (`MulicConfig.kt`)
 - **In-App Updater:** points to `K0UM0RI/mulic` GitHub Releases (`Mulic.apk`)
 - **Crash Reporting:** upstream Sentry telemetry disabled (`includeCrashReporting = false`)
@@ -32,46 +34,29 @@ git merge upstream/main
 
 Keep Mulic-specific logic inside `com.metrolist.shared.mulic` and guard upstream touch points behind `MulicFeatures` flags so upstream merges stay small and predictable.
 
-## First-Time GitHub & Release Signing Setup
+## GitHub Releases & Signing Reference
 
-1. **Authenticate GitHub CLI on Windows (one-time):**
+`K0UM0RI/mulic` is live with only the **`Mulic Android Release`** workflow enabled and signing secrets configured. To set up a fresh fork or cut a new release:
+
+1. **Authenticate GitHub CLI on Windows:**
    ```powershell
    gh auth login
    ```
-
-2. **Create the `K0UM0RI/mulic` repo and push:**
-   ```powershell
-   gh repo create K0UM0RI/mulic --private --source . --remote origin --push
-   ```
-   *(If you want the in-app updater to download releases without authentication tokens, make the repo **public** or mirror signed releases to a separate public release repo.)*
-
-3. **Disable upstream Metrolist GitHub Actions workflows:**
-   In GitHub → **Actions**, disable the inherited upstream Metrolist workflows so only **`Mulic Android Release`** runs (avoiding missing `blacksmith` runners and upstream secrets).
-
-4. **Generate your Android release keystore (keep it private & backed up):**
+2. **Generate an Android release keystore (keep it private and backed up):**
    ```powershell
    keytool -genkeypair -v `
      -keystore androidApp\mulic-release.jks `
      -alias mulic `
      -keyalg RSA -keysize 2048 -validity 10000
    ```
-   `*.jks` and `key.properties` are already gitignored.
-
-5. **Add 4 GitHub Actions Secrets** (Settings → Secrets and variables → Actions):
-   - `KEYSTORE_PATH`: base64-encoded contents of `mulic-release.jks`
-     ```powershell
-     [Convert]::ToBase64String([IO.File]::ReadAllBytes("androidApp\mulic-release.jks"))
-     ```
-   - `KEYSTORE_PASSWORD`: keystore password
-   - `KEY_ALIAS`: `mulic`
-   - `KEY_PASSWORD`: key password
-
-6. **Cut a release:**
+   `*.jks` and `key.properties` are gitignored.
+3. **Upload the 4 GitHub Actions Secrets:** `KEYSTORE_PATH` (base64 of `mulic-release.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`mulic`), `KEY_PASSWORD`.
+4. **Cut a release:**
    ```powershell
-   git tag v14.2.1
-   git push origin v14.2.1
+   git tag v14.2.2
+   git push origin v14.2.2
    ```
-   Or trigger **Actions → Mulic Android Release → Run workflow** manually (`publish_release: false` builds and uploads the APK artifact without publishing a release).
+   Or trigger **Actions → Mulic Android Release → Run workflow** (`publish_release: false` builds and uploads the APK artifact without publishing a release).
 
 ## Local OAuth SHA-1 Helper (Phase 5)
 
