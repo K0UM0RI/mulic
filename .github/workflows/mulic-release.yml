@@ -43,6 +43,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           submodules: recursive
           persist-credentials: false
 
@@ -211,7 +212,19 @@ jobs:
             if [[ -n "$CUSTOM_NOTES" ]]; then
               echo "$CUSTOM_NOTES"
             else
-              echo "Android release build of Mulic (\`com.koumori.mulic\`)."
+              prev_tag="$(git describe --tags --abbrev=0 --match 'v*.*.*' "${tag}^" 2>/dev/null || git describe --tags --abbrev=0 --match 'v*.*.*' HEAD~1 2>/dev/null || true)"
+              if [[ -n "$prev_tag" ]]; then
+                changelog="$(git log --no-merges --pretty=format:'- %s' "${prev_tag}..HEAD" | grep -Ev '^- (chore\(mulic\): bump appVersion|docs\(mulic\): update site and docs for v)' || true)"
+              else
+                changelog="$(git log --no-merges -n 10 --pretty=format:'- %s' | grep -Ev '^- (chore\(mulic\): bump appVersion|docs\(mulic\): update site and docs for v)' || true)"
+              fi
+              if [[ -n "$changelog" ]]; then
+                echo "### What's Changed"
+                echo ""
+                echo "$changelog"
+              else
+                echo "Android release build of Mulic (\`com.koumori.mulic\`)."
+              fi
             fi
             echo ""
             echo "### Downloads & Verification"
