@@ -37,6 +37,7 @@ import com.metrolist.android.carlights.CarLights
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
+import com.metrolist.android.mulic.MulicOfflineHistorySyncWorker
 import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
 import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
@@ -76,6 +77,7 @@ import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.discord.observeDiscordInitialization
 import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.network.cancelCallsInOfflineMode
 import com.metrolist.shared.playlist.PendingPlaylistAdds
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -441,6 +443,10 @@ class App :
                 .setName(getString(R.string.completed_downloads))
                 .build(),
         )
+
+        if (MulicFeatures.OFFLINE_YOUTUBE_HISTORY_SYNC) {
+            MulicOfflineHistorySyncWorker.observeAndSchedule(this, get<CoroutineScope>())
+        }
 
         infrastructureReady = true
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)

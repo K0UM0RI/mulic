@@ -34,7 +34,7 @@ object MulicFeatures {
     const val TRUE_OFFLINE_SHUFFLE = true
 
     /** Phase 4: Queue offline listens in Room and replay YouTube watch-history pings when online. */
-    const val OFFLINE_YOUTUBE_HISTORY_SYNC = false
+    const val OFFLINE_YOUTUBE_HISTORY_SYNC = true
 
     /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
     const val DRIVE_APPDATA_STATS_SYNC = false

@@ -805,7 +805,7 @@ class Settings(
     var historyDuration by preference(30f)
     var historyPlaylistsEnabled by preference(HistoryPlaylistsEnabledKey, false)
     var ytmSync by preference(true)
-    var queueYouTubeHistoryWhenOffline by preference(false)
+    var queueYouTubeHistoryWhenOffline by preference(MulicFeatures.OFFLINE_YOUTUBE_HISTORY_SYNC)
     var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey, "")
     var downloadQueueJson by preference(DownloadQueueJsonKey, "")
     var defaultOpenTab by preference(DefaultOpenTabKey, "HOME")
