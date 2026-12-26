@@ -577,7 +577,7 @@ fun LoginScreen(
                             settings.configureForLogin(cleanLoginUserAgent(WebSettings.getDefaultUserAgent(webViewContext)))
                             CookieManager.getInstance().apply {
                                 setAcceptCookie(true)
-                                setAcceptThirdPartyCookies(this@apply, true)
+                                setAcceptThirdPartyCookies(webView, true)
                             }
                             webChromeClient =
                                 object : WebChromeClient() {
