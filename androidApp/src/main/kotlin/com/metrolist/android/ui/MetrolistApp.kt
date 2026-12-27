@@ -2536,10 +2536,14 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         }
 
         MainActivity.ACTION_UPDATES -> {
-            IncomingDestination.Updates(
-                installError = getStringExtra(MainActivity.EXTRA_UPDATE_INSTALL_ERROR),
-                attemptToken = getStringExtra(MainActivity.EXTRA_UPDATE_INSTALL_ATTEMPT),
-            )
+            if (BuildConfig.UPDATER_ENABLED) {
+                IncomingDestination.Updates(
+                    installError = getStringExtra(MainActivity.EXTRA_UPDATE_INSTALL_ERROR),
+                    attemptToken = getStringExtra(MainActivity.EXTRA_UPDATE_INSTALL_ATTEMPT),
+                )
+            } else {
+                null
+            }
         }
 
         MainActivity.ACTION_LOGIN -> {
@@ -2934,15 +2938,24 @@ fun getEntryProvider(
             )
         }
 
+        // State saved by a standard build can restore these screens in the foss build that replaced it.
         entry<Screen.Updates>(metadata = navTabMetadata) {
-            UpdatesScreen(
-                onNavigateBack = { navigator.goBack() },
-                onOpenDetails = { navigator.navigate(Screen.UpdateDetails) },
-            )
+            if (BuildConfig.UPDATER_ENABLED) {
+                UpdatesScreen(
+                    onNavigateBack = { navigator.goBack() },
+                    onOpenDetails = { navigator.navigate(Screen.UpdateDetails) },
+                )
+            } else {
+                LaunchedEffect(Unit) { navigator.goBack() }
+            }
         }
 
         entry<Screen.UpdateDetails>(metadata = navTabMetadata) {
-            UpdateDetailsScreen(onNavigateBack = { navigator.goBack() })
+            if (BuildConfig.UPDATER_ENABLED) {
+                UpdateDetailsScreen(onNavigateBack = { navigator.goBack() })
+            } else {
+                LaunchedEffect(Unit) { navigator.goBack() }
+            }
         }
 
         entry<Screen.LastFm>(metadata = navTabMetadata) {
