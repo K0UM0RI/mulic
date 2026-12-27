@@ -566,13 +566,26 @@ class MetrolistWidgetManager(
                 R.id.widget_like_button,
                 if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
             )
+        } else if (layout == MusicWidgetLayout.WIDE) {
+            bind(
+                R.id.widget_like_container,
+                if (isLiked) R.string.unlike else R.string.action_like,
+                controls.canLike,
+                MusicWidgetReceiver.ACTION_LIKE,
+                4,
+            )
+            views.setImageViewResource(
+                R.id.widget_like_button,
+                if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
+            )
+            views.setImageViewResource(R.id.widget_play_background, R.drawable.widget_circle_bg)
         } else {
             views.setImageViewBitmap(R.id.widget_play_background, cookie12MaskBitmap())
         }
         views.setInt(R.id.widget_prev, "setImageAlpha", if (controls.canPrevious) 255 else 97)
         views.setInt(R.id.widget_next, "setImageAlpha", if (controls.canNext) 255 else 97)
         views.setInt(R.id.widget_play_pause, "setImageAlpha", if (controls.canPlayPause) 255 else 97)
-        if (layout == MusicWidgetLayout.PLAYER) {
+        if (layout == MusicWidgetLayout.PLAYER || layout == MusicWidgetLayout.WIDE) {
             views.setInt(R.id.widget_like_button, "setImageAlpha", if (controls.canLike) 255 else 97)
         }
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
@@ -614,9 +627,11 @@ class MetrolistWidgetManager(
             MusicWidgetLayout.WIDE -> {
                 views.setWidgetTextColor(context, R.id.widget_wide_song_title, schemes) { it.onSurface }
                 views.setWidgetTextColor(context, R.id.widget_wide_artist_name, schemes) { it.onSurfaceVariant }
-                views.setWidgetTint(context, R.id.widget_controls_pill_bg, schemes) { it.tertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onTertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
+                views.setWidgetTint(context, R.id.widget_like_button, schemes) {
+                    if (isLiked) it.tertiary else it.onSurface
+                }
+                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSurface }
+                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSurface }
                 views.setWidgetTint(context, R.id.widget_play_background, schemes) { it.primary }
                 views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
             }
