@@ -49,6 +49,8 @@ Run these one-line commands from the repo root on Windows PowerShell:
   ```powershell
   powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -SyncUpstream -TestBuildOnly
   ```
+- **1-click release from GitHub Actions (no local commands needed):**
+  Open **Actions → Mulic Android Release → Run workflow** on branch `mulic`, select `bump: patch` or `minor` (or enter `app_version`), check `publish_release: true`, and keep `commit_version: true`. CI builds and signs `Mulic.apk`, commits the updated `gradle.properties`, `docs/`, and `MULIC.md`, tags `v<X.Y.Z>`, and publishes the GitHub Release (without re-triggering a duplicate workflow run).
 
 ## Upstream Sync Workflow
 

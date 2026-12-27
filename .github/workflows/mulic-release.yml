@@ -6,8 +6,17 @@ on:
       - "v*.*.*"
   workflow_dispatch:
     inputs:
+      bump:
+        description: Auto-bump version from gradle.properties (ignored if app_version is set)
+        required: false
+        default: none
+        type: choice
+        options:
+          - none
+          - patch
+          - minor
       app_version:
-        description: Override gradle.properties appVersion (semver, e.g. 14.2.1)
+        description: Override gradle.properties appVersion (semver, e.g. 14.2.4)
         required: false
         default: ''
         type: string
@@ -15,6 +24,11 @@ on:
         description: Publish a GitHub Release with Mulic.apk (requires signing secrets)
         required: false
         default: false
+        type: boolean
+      commit_version:
+        description: Commit bumped appVersion, docs, and tag back to branch (only when publish_release is true)
+        required: false
+        default: true
         type: boolean
       prerelease:
         description: Mark the published release as a prerelease
@@ -52,26 +66,51 @@ jobs:
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.app_version }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+          INPUT_COMMIT_VERSION: ${{ inputs.commit_version }}
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
+          declared="$(sed -n 's/^appVersion=//p' gradle.properties | head -n 1 | tr -d '\r')"
+          input_version="${INPUT_VERSION#v}"
           if [[ "$EVENT_NAME" == "push" && "$REF_NAME" == v* ]]; then
             version="${REF_NAME#v}"
-          elif [[ -n "$INPUT_VERSION" ]]; then
-            version="$INPUT_VERSION"
+          elif [[ -n "$input_version" ]]; then
+            version="$input_version"
+          elif [[ "$INPUT_BUMP" == "patch" || "$INPUT_BUMP" == "minor" ]]; then
+            if [[ "$declared" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+              major="${BASH_REMATCH[1]}"
+              minor="${BASH_REMATCH[2]}"
+              patch="${BASH_REMATCH[3]}"
+              if [[ "$INPUT_BUMP" == "minor" ]]; then
+                version="${major}.$((minor + 1)).0"
+              else
+                version="${major}.${minor}.$((patch + 1))"
+              fi
+            else
+              echo "Cannot auto-bump non-semver appVersion: $declared" >&2
+              exit 1
+            fi
           else
-            version="$(sed -n 's/^appVersion=//p' gradle.properties | head -n 1 | tr -d '\r')"
+            version="$declared"
           fi
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9][A-Za-z0-9._-]*)?(\+[0-9A-Za-z.-]+)?$ ]] || {
             echo "Invalid appVersion: $version" >&2
             exit 1
           }
-          declared="$(sed -n 's/^appVersion=//p' gradle.properties | head -n 1 | tr -d '\r')"
           if [[ "$version" != "$declared" ]]; then
             echo "ORG_GRADLE_PROJECT_appVersion=$version" >> "$GITHUB_ENV"
           fi
+          needs_bump="false"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$REF_TYPE" == "branch" && "$INPUT_PUBLISH" == "true" && "$INPUT_COMMIT_VERSION" == "true" && "$version" != "$declared" ]]; then
+            needs_bump="true"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "declared=$declared" >> "$GITHUB_OUTPUT"
+          echo "needs_bump=$needs_bump" >> "$GITHUB_OUTPUT"
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
@@ -185,6 +224,66 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Commit version bump, docs, and tag
+        if: steps.version.outputs.needs_bump == 'true' && steps.signing.outputs.signing_available == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD_VERSION: ${{ steps.version.outputs.declared }}
+          NEW_VERSION: ${{ steps.version.outputs.version }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$AUTH_HEADER" fetch origin "$TARGET_BRANCH"
+          git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
+
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          old = os.environ["OLD_VERSION"]
+          new = os.environ["NEW_VERSION"]
+          targets = [
+              ("gradle.properties", rf"(?m)^appVersion={re.escape(old)}(\r?)$", rf"appVersion={new}\1"),
+              ("docs/index.html", rf"v{re.escape(old)}", f"v{new}"),
+              ("docs/privacy.html", rf"Current Version: v{re.escape(old)}", f"Current Version: v{new}"),
+              ("docs/terms.html", rf"Current Version: v{re.escape(old)}", f"Current Version: v{new}"),
+              ("MULIC.md", rf"v{re.escape(old)}", f"v{new}"),
+          ]
+          for rel, pattern, replacement in targets:
+              path = Path(rel)
+              if not path.is_file():
+                  continue
+              content = path.read_text(encoding="utf-8")
+              updated = re.sub(pattern, replacement, content)
+              if updated != content:
+                  path.write_text(updated, encoding="utf-8")
+          PY
+
+          if ! git diff --quiet -- gradle.properties; then
+            git add gradle.properties
+            git commit -m "chore(mulic): bump appVersion to $NEW_VERSION"
+          fi
+
+          doc_files=()
+          for f in docs/index.html docs/privacy.html docs/terms.html MULIC.md; do
+            if [[ -f "$f" ]] && ! git diff --quiet -- "$f"; then
+              doc_files+=("$f")
+            fi
+          done
+          if [[ "${#doc_files[@]}" -gt 0 ]]; then
+            git add "${doc_files[@]}"
+            git commit -m "docs(mulic): update site and docs for v$NEW_VERSION"
+          fi
+
+          git tag -f "v$NEW_VERSION" HEAD
+          git -c "http.https://github.com/.extraheader=$AUTH_HEADER" push origin "$TARGET_BRANCH" "refs/tags/v$NEW_VERSION"
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
