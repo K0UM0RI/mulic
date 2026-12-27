@@ -409,6 +409,7 @@ class MusicService :
     private val audioCacheManager: AudioCacheManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
+    private val playerConnection: PlayerConnection by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
 
     lateinit var player: AndroidPlaybackPlayer
@@ -662,7 +663,11 @@ class MusicService :
         if (!(application as App).ensureBoundServiceInfrastructure()) return null
         initializePlaybackIfNeeded()
         if (!::player.isInitialized) return null
-        return if (intent?.getBooleanExtra("internal_bind", false) == true) binder else super.onBind(intent)
+        if (intent?.getBooleanExtra("internal_bind", false) == true) return binder
+        // System media controls and cars can bind and unbind every few seconds. Without the app's own binding, each round
+        // would build and tear down the whole player.
+        if (running.value) playerConnection.ensureConnected()
+        return super.onBind(intent)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
@@ -2203,7 +2208,7 @@ class MusicService :
             error = failure.cause,
         )
         while (
-            !(failure.isMediaSourceFailure && failureCategory == PlaybackFailureCategory.NETWORK) &&
+            failureCategory != PlaybackFailureCategory.NETWORK &&
             budget.canStart(SystemClock.elapsedRealtime()) &&
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
             player.latestQueuePlaybackRequestId == queueRequestId &&
@@ -2336,7 +2341,13 @@ class MusicService :
                 lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                     ?: lastFailure.media3PlaybackFailureCategory()
             if (PlaybackRecoveryPolicy.requiresFreshUrl(failureCategory)) {
-                budget = budget.forPlaybackFailure(failure.playbackPositionMs, SystemClock.elapsedRealtime(), failureCategory)
+                budget =
+                    budget.forPlaybackFailure(
+                        failure.playbackPositionMs,
+                        SystemClock.elapsedRealtime(),
+                        failureCategory,
+                        duringRecovery = true,
+                    )
             }
         }
 
@@ -2850,7 +2861,7 @@ class MusicService :
                         resource,
                     )
                 if (PlaybackRecoveryPolicy.requiresFreshUrl(category)) {
-                    budget = budget.forPlaybackFailure(playbackPosition, SystemClock.elapsedRealtime(), category)
+                    budget = budget.forPlaybackFailure(playbackPosition, SystemClock.elapsedRealtime(), category, duringRecovery = true)
                 }
                 val decision =
                     PlaybackRecoveryPolicy.decide(

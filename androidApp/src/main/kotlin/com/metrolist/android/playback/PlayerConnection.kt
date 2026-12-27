@@ -47,6 +47,7 @@ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.fromPlaylist
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
+import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
@@ -304,6 +305,14 @@ class PlayerConnection(
         combine(_queueState, playlistPageState) { queue, page ->
             queue.copy(hasQueueContinuation = page?.hasMore == true)
         }.stateIn(scope, SharingStarted.Eagerly, _queueState.value)
+
+    /** The queue as the player has it now. [queueState] follows a moment later. */
+    val liveQueueState: MusicQueueState
+        get() =
+            musicService
+                ?.player
+                ?.queueState
+                ?.value ?: queueState.value
 
     private val _currentMediaItemIndex = MutableStateFlow(-1)
     override val currentMediaItemIndex: StateFlow<Int> = _currentMediaItemIndex.asStateFlow()
@@ -1039,6 +1048,13 @@ class PlayerConnection(
     private fun currentPlaybackSongId(): String? =
         musicService?.player?.currentSong?.value?.id ?: _currentSong.value?.id
 
+    private fun shouldFilterOfflineShuffleLocally(): Boolean =
+        !PlaybackNetworkStateStore.current.connected &&
+            !AndroidListenTogetherManager.isGuestPlaybackLocked &&
+            !AndroidDeviceConnect.manager.remote.willStartRemotePlayback &&
+            !AndroidDeviceConnect.manager.remote.hasActiveOrPendingSession &&
+            !_castState.value.isConnected
+
     fun shuffleQueue(
         songs: List<SongItem>,
         queueTitle: String? = null,
@@ -1049,9 +1065,10 @@ class PlayerConnection(
         val playableSongs = playableQueueSongs(songs)
         if (playableSongs.isEmpty()) return
         if (!MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
+            val startIndex = playableSongs.randomShuffleStartIndex(currentPlaybackSongId()) ?: return
             playQueue(
                 playableSongs,
-                playableSongs.indices.random(),
+                startIndex,
                 queueTitle,
                 finite,
                 shuffleModeEnabled = true,
@@ -1061,7 +1078,7 @@ class PlayerConnection(
             )
             return
         }
-        if (!PlaybackNetworkStateStore.current.connected) {
+        if (shouldFilterOfflineShuffleLocally()) {
             Settings.shared.pendingContinuePlayback = false
             val generation = reserveExplicitPlaybackGeneration()
             playWhenConnected(generation) {
@@ -1078,8 +1095,14 @@ class PlayerConnection(
                     val pausedDuringLookup =
                         (pauseCommandRevision != initialPauseRevision || playbackCommandGeneration != initialCommandGeneration) &&
                             !wantsPlayback
-                    val filtered = TrueShuffleEngine.filterOfflinePlayable(playableSongs, availableIds)
-                    val queueUnchanged = filtered.isEmpty() || filtered.size == playableSongs.size
+                    val filterLocally = shouldFilterOfflineShuffleLocally()
+                    val filtered =
+                        if (filterLocally) {
+                            TrueShuffleEngine.filterOfflinePlayable(playableSongs, availableIds)
+                        } else {
+                            playableSongs
+                        }
+                    val queueUnchanged = !filterLocally || filtered.isEmpty() || filtered.size == playableSongs.size
                     val targetSongs = if (queueUnchanged) playableSongs else filtered
                     val startIndex = TrueShuffleEngine.pickStartIndex(targetSongs, avoidSongId = currentPlaybackSongId())
                     playConnectedQueue(
@@ -1173,10 +1196,8 @@ class PlayerConnection(
             val startIndex =
                 if (shuffle && MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
                     TrueShuffleEngine.pickStartIndex(songs, avoidSongId = currentPlaybackSongId())
-                } else if (shuffle) {
-                    songs.indices.random()
                 } else {
-                    0
+                    songs.randomShuffleStartIndex(currentPlaybackSongId()).takeIf { shuffle } ?: 0
                 }
             playConnectedQueue(
                 generation,

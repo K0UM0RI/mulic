@@ -1,14 +1,11 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.mulic.MulicFeatures
-import com.metrolist.shared.mulic.TrueShuffleEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-import kotlin.random.Random
 
 data class MusicQueueEntry(
     val key: Long,
@@ -202,10 +199,11 @@ class MusicQueue {
         originalEntries = originalEntries + entries
         displayedEntries =
             if (isShuffled) {
-                // Inserting each song at a random position behind the queued songs keeps later pages mixed with the loaded ones.
+                // Inserting each song behind the queued songs keeps later pages mixed with the loaded ones.
+                val firstUpcoming = _items.value.queuedSongsEnd(_currentIndex.value)
+                val lastExplicit = _items.value.indexOfLast { !it.queueSourceTitle.isRecommendationGeneratedQueueSource() }
                 displayedEntries.toMutableList().apply {
-                    val firstUpcoming = _items.value.queuedSongsEnd(_currentIndex.value)
-                    entries.forEach { add(Random.nextInt(firstUpcoming, size + 1), it) }
+                    insertSpread(entries, firstUpcoming..maxOf(firstUpcoming, lastExplicit + 1)) { it.song }
                 }
             } else {
                 displayedEntries + entries
@@ -471,40 +469,14 @@ class MusicQueue {
         val queued = queuedAhead(remaining)
         val (first, upcoming) = remaining.partition { it in queued }
         isShuffled = !isShuffled
-        val avoidFirstId = prefix.lastOrNull()?.song?.id
-        val shuffledFirst =
-            if (isShuffled) {
-                if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
-                    TrueShuffleEngine.shuffleAvoidingFirst(
-                        items = first,
-                        avoidFirstKey = avoidFirstId,
-                        keyOf = { it.song.id },
-                    )
-                } else {
-                    first.shuffled()
-                }
-            } else {
-                first
-            }
         displayedEntries =
-            prefix +
-            shuffledFirst +
             if (isShuffled) {
                 val (recommendations, explicit) = upcoming.partition { it.song.queueSourceTitle.isRecommendationGeneratedQueueSource() }
-                val avoidExplicitId = shuffledFirst.lastOrNull()?.song?.id ?: avoidFirstId
-                val shuffledExplicit =
-                    if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) {
-                        TrueShuffleEngine.shuffleAvoidingFirst(
-                            items = explicit,
-                            avoidFirstKey = avoidExplicitId,
-                            keyOf = { it.song.id },
-                        )
-                    } else {
-                        explicit.shuffled()
-                    }
-                shuffledExplicit + recommendations
+                val shuffledFirst = first.spreadShuffled(after = prefix.lastOrNull()?.song) { it.song }
+                val beforeExplicit = shuffledFirst.lastOrNull() ?: prefix.lastOrNull()
+                prefix + shuffledFirst + explicit.spreadShuffled(after = beforeExplicit?.song) { it.song } + recommendations
             } else {
-                upcoming
+                prefix + first + upcoming
             }
         if (!isShuffled) originalEntries = displayedEntries
         publishItems(prefix.lastIndex)

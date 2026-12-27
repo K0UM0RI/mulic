@@ -110,6 +110,7 @@ import com.metrolist.shared.playback.nextOfflineQueueIndex
 import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.playbackAudioQuality
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
+import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import com.metrolist.shared.playback.songsShareAlbum
@@ -1802,7 +1803,8 @@ object PlayerState {
                                         (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive)
                                 ),
                     )
-                var recoveryError = failure.cause ?: IllegalStateException(failure.message)
+                val playbackError = failure.cause ?: IllegalStateException(failure.message)
+                var recoveryError = playbackError
                 var category =
                     failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                         ?: PlaybackFailureClassifier.fromThrowable(recoveryError)
@@ -1830,6 +1832,7 @@ object PlayerState {
                                 nowMs = recoveryNowMs,
                                 resource = resource,
                                 positionMs = failure.playbackPositionMs,
+                                duringRecovery = attempts > 0,
                             ) ?: break
                         budget = decision.budget
                         val attestationScope =
@@ -1981,7 +1984,13 @@ object PlayerState {
                     category = PlaybackFailureClassifier.fromThrowable(recoveryError)
                     budget = player.recoveryBudget ?: budget
                     if (PlaybackRecoveryPolicy.requiresFreshUrl(category)) {
-                        budget = budget.forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L, category)
+                        budget =
+                            budget.forPlaybackFailure(
+                                failure.playbackPositionMs,
+                                System.nanoTime() / 1_000_000L,
+                                category,
+                                duringRecovery = true,
+                            )
                     }
                 }
 
@@ -2099,7 +2108,12 @@ object PlayerState {
                     currentTrack?.id == videoId
                 ) {
                     PlaybackErrorReporter.report(
-                        failure = failure.copy(cause = recoveryError),
+                        failure =
+                            if (recoveryError === playbackError) {
+                                failure
+                            } else {
+                                failure.copy(cause = recoveryError, category = PlaybackFailureClassifier.fromThrowable(recoveryError))
+                            },
                         context =
                             PlaybackErrorContext(
                                 stage = "stream_retry_exhausted",
@@ -3057,6 +3071,10 @@ object PlayerState {
     var sleepTimerEnabled by mutableStateOf(false)
         private set
     val sleepTimerTimeLeftMs = MutableStateFlow(0L)
+    private var sleepTimerDeadline: SleepTimerDeadline? = null
+
+    /** The time left now. [sleepTimerTimeLeftMs] only counts down while a window shows it. */
+    val currentSleepTimerTimeLeftMs: Long get() = sleepTimerDeadline?.remainingMs() ?: sleepTimerTimeLeftMs.value
     var sleepTimerStopAfterCurrentSong by mutableStateOf(false)
         private set
     var sleepTimerFinishCurrentSong by mutableStateOf(false)
@@ -3132,15 +3150,19 @@ object PlayerState {
         persistPlaybackState()
     }
 
-    fun cycleRepeatMode() {
-        if (isListenTogetherGuest()) return
-        invalidatePersistedRestore()
-        repeatMode =
+    fun cycleRepeatMode() =
+        selectRepeatMode(
             when (repeatMode) {
                 RepeatMode.OFF -> RepeatMode.ALL
                 RepeatMode.ALL -> RepeatMode.ONE
                 RepeatMode.ONE -> RepeatMode.OFF
-            }
+            },
+        )
+
+    fun selectRepeatMode(mode: RepeatMode) {
+        if (isListenTogetherGuest()) return
+        invalidatePersistedRestore()
+        repeatMode = mode
         persistPlaybackState()
     }
 
@@ -3338,16 +3360,16 @@ object PlayerState {
         expectedReplacementGeneration: Long? = null,
     ) {
         val playable = BlockedContent.filterPlayableSongs(songs)
-        playable.randomOrNull()?.let {
-            playTrack(
-                it,
-                playable,
-                songsOnly,
-                shuffleModeEnabled = true,
-                advanceGeneration = advanceGeneration,
-                expectedReplacementGeneration = expectedReplacementGeneration,
-            )
-        }
+        val startIndex = playable.randomShuffleStartIndex(currentTrack?.id) ?: return
+        playTrack(
+            playable[startIndex],
+            playable,
+            songsOnly,
+            shuffleModeEnabled = true,
+            startIndex = startIndex,
+            advanceGeneration = advanceGeneration,
+            expectedReplacementGeneration = expectedReplacementGeneration,
+        )
     }
 
     fun playTrack(
@@ -4575,6 +4597,7 @@ object PlayerState {
     private fun waitForPlaylistEnd(fadeOut: Boolean) {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
+        sleepTimerDeadline = null
         applySleepTimerGain(1f)
         sleepTimerStopAfterCurrentSong = false
         sleepTimerTimeLeftMs.value = 0L
@@ -4597,6 +4620,7 @@ object PlayerState {
             sleepTimerPlaylistJob = null
         }
         sleepTimerJob?.cancel()
+        sleepTimerDeadline = null
         applySleepTimerGain(1f)
         sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
         sleepTimerStopAtEndOfPlaylist = stopAtEndOfPlaylist
@@ -4617,6 +4641,7 @@ object PlayerState {
             return
         }
         val deadline = SleepTimerDeadline(durationMs)
+        sleepTimerDeadline = deadline
         sleepTimerTimeLeftMs.value = durationMs
         sleepTimerJob =
             scope.launch {
@@ -4664,6 +4689,7 @@ object PlayerState {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         sleepTimerEnabled = false
+        sleepTimerDeadline = null
         sleepTimerTimeLeftMs.value = 0L
         sleepTimerStopAfterCurrentSong = false
         sleepTimerFinishCurrentSong = false
