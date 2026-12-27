@@ -222,7 +222,7 @@ internal fun shouldIgnoreLoginWebViewError(
     description: CharSequence?,
     url: String?,
 ): Boolean {
-    if (errorCode == WebViewClient.ERROR_UNSUPPORTED_SCHEME || errorCode == -3) return true
+    if (errorCode == WebViewClient.ERROR_UNSUPPORTED_SCHEME) return true
     val text = description?.toString().orEmpty()
     if (text.contains("ERR_ABORTED", ignoreCase = true) || text.contains("ERR_UNKNOWN_URL_SCHEME", ignoreCase = true)) {
         return true
