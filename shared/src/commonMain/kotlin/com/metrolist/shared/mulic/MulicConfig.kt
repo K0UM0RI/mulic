@@ -42,6 +42,9 @@ object MulicFeatures {
     /** Keep UI locked to English while preserving upstream locale folders on disk for conflict-free merges. */
     const val ENGLISH_ONLY_UI = true
 
+    /** Hide non-essential settings pages/options and lock requested defaults while preserving upstream code. */
+    const val MINIMAL_SETTINGS = true
+
     val DEFAULT_HIDDEN_HOME_SECTIONS: Set<String> = setOf("podcasts", "trending", "album_charts")
 
     fun isHomeSectionHiddenByDefault(sectionKey: String): Boolean = HIDE_BLOAT_FEATURES && sectionKey in DEFAULT_HIDDEN_HOME_SECTIONS

@@ -108,6 +108,7 @@ import com.metrolist.shared.generated.resources.song_cache_location_shared_media
 import com.metrolist.shared.generated.resources.song_cache_location_shared_media_desc
 import com.metrolist.shared.generated.resources.storage
 import com.metrolist.shared.generated.resources.unlimited
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
@@ -625,8 +626,13 @@ fun StorageSettingsScreen(
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 StorageSummary(
-                    usedBytes = songCacheSize + imageCacheSize + animatedCoverCacheSize,
-                    totalBytes = cacheAllocationBytes(maxSongCacheSize, maxImageCacheSize, maxAnimatedCoverCacheSize),
+                    usedBytes = songCacheSize + imageCacheSize + if (MulicFeatures.MINIMAL_SETTINGS) 0L else animatedCoverCacheSize,
+                    totalBytes =
+                        cacheAllocationBytes(
+                            maxSongCacheSize,
+                            maxImageCacheSize,
+                            if (MulicFeatures.MINIMAL_SETTINGS) 0 else maxAnimatedCoverCacheSize,
+                        ),
                     loading = isCalculatingSizes,
                 )
             }
@@ -660,18 +666,21 @@ fun StorageSettingsScreen(
                     label = stringResource(Res.string.image_cache),
                     sizeText = imageCacheSizeText,
                     progress = imageCacheProgress,
+                    isLast = MulicFeatures.MINIMAL_SETTINGS,
                     onClick = { clearImageCacheDialog = true },
                     onClickLabel = stringResource(Res.string.clear_image_cache),
                 )
-                CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Equalizer,
-                    label = stringResource(Res.string.animated_artwork_cache),
-                    sizeText = animatedCoverCacheSizeText,
-                    progress = animatedCoverProgress,
-                    isLast = true,
-                    onClick = { clearAnimatedCoverCacheDialog = true },
-                    onClickLabel = stringResource(Res.string.clear_animated_artwork_cache),
-                )
+                if (!MulicFeatures.MINIMAL_SETTINGS) {
+                    CacheInfoCard(
+                        icon = MetrolistIcons.Outlined.Equalizer,
+                        label = stringResource(Res.string.animated_artwork_cache),
+                        sizeText = animatedCoverCacheSizeText,
+                        progress = animatedCoverProgress,
+                        isLast = true,
+                        onClick = { clearAnimatedCoverCacheDialog = true },
+                        onClickLabel = stringResource(Res.string.clear_animated_artwork_cache),
+                    )
+                }
             }
 
             SettingsSubScreenGroup(
@@ -692,10 +701,11 @@ fun StorageSettingsScreen(
                                 onClick = onNavigateToDownloads,
                             ),
                         isFirst = true,
-                        isLast = false,
+                        isLast = MulicFeatures.MINIMAL_SETTINGS,
                     )
-                    val isCustomLocation = downloadLocation == AudioCacheManager.LOCATION_CUSTOM
-                    SettingsSubScreenItemRow(
+                    if (!MulicFeatures.MINIMAL_SETTINGS) {
+                        val isCustomLocation = downloadLocation == AudioCacheManager.LOCATION_CUSTOM
+                        SettingsSubScreenItemRow(
                         item =
                             listChooserSettingsItem(
                                 title = stringResource(Res.string.download_location),
@@ -785,46 +795,49 @@ fun StorageSettingsScreen(
                             isLast = true,
                         )
                     }
+                    }
                 }
             }
 
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.music_video_quality),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            if (!MulicFeatures.MINIMAL_SETTINGS) {
+                SettingsSubScreenGroup(
+                    title = stringResource(Res.string.music_video_quality),
                 ) {
-                    SettingsSubScreenItemRow(
-                        item =
-                            listChooserSettingsItem(
-                                title = stringResource(Res.string.music_video_quality),
-                                description = stringResource(Res.string.music_video_quality_desc),
-                                options = MusicVideoQuality.entries,
-                                selectedOption = musicVideoQuality,
-                                optionToString = {
-                                    when (it) {
-                                        MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
-                                        else -> stringResource(Res.string.music_video_quality_resolution, it.name.drop(1))
-                                    }
-                                },
-                                onOptionSelected = { option ->
-                                    Settings.shared.musicVideoQuality = option
-                                    musicVideoQuality = option
-                                },
-                            ),
-                        isFirst = true,
-                        isLast = false,
-                    )
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.clear_music_video_cache),
-                                description = stringResource(Res.string.clear_music_video_cache_desc),
-                                onClick = { clearMusicVideoCacheDialog = true },
-                            ),
-                        isFirst = false,
-                        isLast = true,
-                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SettingsSubScreenItemRow(
+                            item =
+                                listChooserSettingsItem(
+                                    title = stringResource(Res.string.music_video_quality),
+                                    description = stringResource(Res.string.music_video_quality_desc),
+                                    options = MusicVideoQuality.entries,
+                                    selectedOption = musicVideoQuality,
+                                    optionToString = {
+                                        when (it) {
+                                            MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
+                                            else -> stringResource(Res.string.music_video_quality_resolution, it.name.drop(1))
+                                        }
+                                    },
+                                    onOptionSelected = { option ->
+                                        Settings.shared.musicVideoQuality = option
+                                        musicVideoQuality = option
+                                    },
+                                ),
+                            isFirst = true,
+                            isLast = false,
+                        )
+                        SettingsSubScreenItemRow(
+                            item =
+                                SettingsSubScreenItem(
+                                    title = stringResource(Res.string.clear_music_video_cache),
+                                    description = stringResource(Res.string.clear_music_video_cache_desc),
+                                    onClick = { clearMusicVideoCacheDialog = true },
+                                ),
+                            isFirst = false,
+                            isLast = true,
+                        )
+                    }
                 }
             }
 
@@ -864,57 +877,59 @@ fun StorageSettingsScreen(
                         steps = songCacheValues.size - 1,
                         enabled = !isCalculatingSizes,
                         isFirst = true,
-                        isLast = false,
+                        isLast = MulicFeatures.MINIMAL_SETTINGS,
                     )
 
-                    SettingsSubScreenItemRow(
-                        item =
-                            listChooserSettingsItem(
-                                title = stringResource(Res.string.song_cache_location),
-                                description =
-                                    when (audioCacheLocation) {
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
-                                            stringResource(
-                                                Res.string.song_cache_location_shared_media_desc,
-                                            )
-                                        }
+                    if (!MulicFeatures.MINIMAL_SETTINGS) {
+                        SettingsSubScreenItemRow(
+                            item =
+                                listChooserSettingsItem(
+                                    title = stringResource(Res.string.song_cache_location),
+                                    description =
+                                        when (audioCacheLocation) {
+                                            AudioCacheManager.LOCATION_SHARED_MEDIA -> {
+                                                stringResource(
+                                                    Res.string.song_cache_location_shared_media_desc,
+                                                )
+                                            }
 
-                                        else -> {
-                                            stringResource(Res.string.song_cache_location_internal_desc)
-                                        }
-                                    },
-                                options = listOf(AudioCacheManager.LOCATION_INTERNAL, AudioCacheManager.LOCATION_SHARED_MEDIA),
-                                selectedOption = audioCacheLocation,
-                                optionToString = {
-                                    stringResource(
-                                        if (it ==
-                                            AudioCacheManager.LOCATION_SHARED_MEDIA
-                                        ) {
-                                            Res.string.song_cache_location_shared_media
-                                        } else {
-                                            Res.string.song_cache_location_internal
+                                            else -> {
+                                                stringResource(Res.string.song_cache_location_internal_desc)
+                                            }
                                         },
-                                    )
-                                },
-                                onOptionSelected = { location ->
-                                    Settings.shared.audioCacheLocation = location
-                                    audioCacheLocation = Settings.shared.audioCacheLocation
-                                },
-                            ),
-                        isFirst = false,
-                        isLast = false,
-                    )
+                                    options = listOf(AudioCacheManager.LOCATION_INTERNAL, AudioCacheManager.LOCATION_SHARED_MEDIA),
+                                    selectedOption = audioCacheLocation,
+                                    optionToString = {
+                                        stringResource(
+                                            if (it ==
+                                                AudioCacheManager.LOCATION_SHARED_MEDIA
+                                            ) {
+                                                Res.string.song_cache_location_shared_media
+                                            } else {
+                                                Res.string.song_cache_location_internal
+                                            },
+                                        )
+                                    },
+                                    onOptionSelected = { location ->
+                                        Settings.shared.audioCacheLocation = location
+                                        audioCacheLocation = Settings.shared.audioCacheLocation
+                                    },
+                                ),
+                            isFirst = false,
+                            isLast = false,
+                        )
 
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.song_cache_directory),
-                                description = audioCacheManager.cacheDirectoryLabel(),
-                                onClick = { showCacheDirectory = true },
-                            ),
-                        isFirst = false,
-                        isLast = true,
-                    )
+                        SettingsSubScreenItemRow(
+                            item =
+                                SettingsSubScreenItem(
+                                    title = stringResource(Res.string.song_cache_directory),
+                                    description = audioCacheManager.cacheDirectoryLabel(),
+                                    onClick = { showCacheDirectory = true },
+                                ),
+                            isFirst = false,
+                            isLast = true,
+                        )
+                    }
                 }
             }
 
@@ -966,9 +981,10 @@ fun StorageSettingsScreen(
                 }
             }
 
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.animated_artwork_cache),
-            ) {
+            if (!MulicFeatures.MINIMAL_SETTINGS) {
+                SettingsSubScreenGroup(
+                    title = stringResource(Res.string.animated_artwork_cache),
+                ) {
                 val animatedCoverCacheValues =
                     remember(maxAnimatedCoverCacheSize) {
                         (listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384) + maxAnimatedCoverCacheSize).distinct().sorted()
@@ -1020,6 +1036,7 @@ fun StorageSettingsScreen(
                         isLast = true,
                     )
                 }
+            }
             }
         }
     }

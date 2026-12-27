@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -26,10 +27,14 @@ fun rememberMetrolistSettingsRegistry(
     @Suppress("UNUSED_PARAMETER") settingsRevision: Int,
 ): SettingsUiRegistry {
     val builder = SettingsUiRegistryBuilder()
-    builder.registerAppearanceSettings(host)
+    if (!MulicFeatures.MINIMAL_SETTINGS) {
+        builder.registerAppearanceSettings(host)
+    }
     builder.registerPlaybackSettings(host)
     builder.registerContentSettings(host)
-    builder.registerLyricsSettings(host)
+    if (!MulicFeatures.MINIMAL_SETTINGS) {
+        builder.registerLyricsSettings(host)
+    }
     builder.registerPrivacySettings(host)
 
     @Composable
@@ -45,60 +50,82 @@ fun rememberMetrolistSettingsRegistry(
                 when (id) {
                     SettingsPageId.STORAGE -> {
                         buildList {
-                            addAll(
-                                listOf(
-                                    Res.string.downloads,
-                                    Res.string.download_location,
-                                    Res.string.clear_all_downloads,
-                                    Res.string.song_cache,
-                                    Res.string.max_song_cache_size,
-                                    Res.string.clear_song_cache,
-                                    Res.string.image_cache,
-                                    Res.string.max_image_cache_size,
-                                    Res.string.clear_image_cache,
-                                ),
-                            )
-                            if (host.platform != SettingsPlatform.ANDROID) {
-                                add(Res.string.enable_song_cache)
-                            }
-                            if (host.platform == SettingsPlatform.ANDROID) {
+                            if (MulicFeatures.MINIMAL_SETTINGS) {
                                 addAll(
                                     listOf(
-                                        Res.string.song_cache_location,
-                                        Res.string.song_cache_directory,
-                                        Res.string.music_video_quality,
+                                        Res.string.downloads,
+                                        Res.string.clear_all_downloads,
+                                        Res.string.song_cache,
+                                        Res.string.max_song_cache_size,
+                                        Res.string.clear_song_cache,
+                                        Res.string.image_cache,
+                                        Res.string.max_image_cache_size,
+                                        Res.string.clear_image_cache,
                                     ),
                                 )
-                            }
-                            if (host.platform == SettingsPlatform.DESKTOP) {
-                                add(Res.string.music_video_cache)
-                            }
-                            if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
+                            } else {
                                 addAll(
                                     listOf(
-                                        Res.string.change_folder,
-                                        Res.string.clear_music_video_cache,
-                                        Res.string.animated_artwork_cache,
-                                        Res.string.max_animated_artwork_cache_size,
-                                        Res.string.clear_animated_artwork_cache,
+                                        Res.string.downloads,
+                                        Res.string.download_location,
+                                        Res.string.clear_all_downloads,
+                                        Res.string.song_cache,
+                                        Res.string.max_song_cache_size,
+                                        Res.string.clear_song_cache,
+                                        Res.string.image_cache,
+                                        Res.string.max_image_cache_size,
+                                        Res.string.clear_image_cache,
                                     ),
                                 )
+                                if (host.platform != SettingsPlatform.ANDROID) {
+                                    add(Res.string.enable_song_cache)
+                                }
+                                if (host.platform == SettingsPlatform.ANDROID) {
+                                    addAll(
+                                        listOf(
+                                            Res.string.song_cache_location,
+                                            Res.string.song_cache_directory,
+                                            Res.string.music_video_quality,
+                                        ),
+                                    )
+                                }
+                                if (host.platform == SettingsPlatform.DESKTOP) {
+                                    add(Res.string.music_video_cache)
+                                }
+                                if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
+                                    addAll(
+                                        listOf(
+                                            Res.string.change_folder,
+                                            Res.string.clear_music_video_cache,
+                                            Res.string.animated_artwork_cache,
+                                            Res.string.max_animated_artwork_cache_size,
+                                            Res.string.clear_animated_artwork_cache,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
 
                     SettingsPageId.BACKUP_RESTORE -> {
-                        listOf(
-                            Res.string.action_backup,
-                            Res.string.action_restore,
-                            Res.string.playlist_imports_title,
-                            Res.string.import_provider_spotify,
-                            Res.string.import_provider_apple_music,
-                            Res.string.import_provider_deezer,
-                            Res.string.import_provider_tidal,
-                            Res.string.import_provider_amazon,
-                            Res.string.import_provider_youtube,
-                        )
+                        if (MulicFeatures.MINIMAL_SETTINGS) {
+                            listOf(
+                                Res.string.action_backup,
+                                Res.string.action_restore,
+                            )
+                        } else {
+                            listOf(
+                                Res.string.action_backup,
+                                Res.string.action_restore,
+                                Res.string.playlist_imports_title,
+                                Res.string.import_provider_spotify,
+                                Res.string.import_provider_apple_music,
+                                Res.string.import_provider_deezer,
+                                Res.string.import_provider_tidal,
+                                Res.string.import_provider_amazon,
+                                Res.string.import_provider_youtube,
+                            )
+                        }
                     }
 
                     SettingsPageId.ANDROID_AUTO -> {
@@ -255,13 +282,11 @@ fun rememberMetrolistSettingsRegistry(
 
     builder.rootGroup(
         stringResource(Res.string.settings_interface),
-        SettingsPageId.APPEARANCE,
-        SettingsPageId.CONTENT,
+        *(if (MulicFeatures.MINIMAL_SETTINGS) arrayOf(SettingsPageId.CONTENT) else arrayOf(SettingsPageId.APPEARANCE, SettingsPageId.CONTENT)),
     )
     builder.rootGroup(
         stringResource(Res.string.settings_playback),
-        SettingsPageId.PLAYER,
-        SettingsPageId.LYRICS,
+        *(if (MulicFeatures.MINIMAL_SETTINGS) arrayOf(SettingsPageId.PLAYER) else arrayOf(SettingsPageId.PLAYER, SettingsPageId.LYRICS)),
     )
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(

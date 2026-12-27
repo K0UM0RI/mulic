@@ -398,7 +398,7 @@ class Settings(
         set(value) {
             storedAppLanguage = canonicalAppLanguageTag(value)
         }
-    var contentLanguage by preference("SYSTEM")
+    var contentLanguage by preference(if (MulicFeatures.ENGLISH_ONLY_UI) "en" else "SYSTEM")
     var contentCountry by preference("SYSTEM")
     var lastResolvedContentCountry by preference("")
     var lastResolvedContentLanguage by preference("")
@@ -417,9 +417,9 @@ class Settings(
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
-    var materialYouEnabled by preference(true)
-    var dynamicTheme by preference(true)
-    var themeMode by preference(ThemeMode.AUTO)
+    var materialYouEnabled by preference(!MulicFeatures.MINIMAL_SETTINGS)
+    var dynamicTheme by preference(!MulicFeatures.MINIMAL_SETTINGS)
+    var themeMode by preference(if (MulicFeatures.MINIMAL_SETTINGS) ThemeMode.DARK else ThemeMode.AUTO)
     var autoPureBlack by preference(AutoPureBlackKey, false)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.DYNAMIC)
@@ -544,7 +544,7 @@ class Settings(
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
     var persistentShuffleAcrossQueues by preference(false)
     var useLegacyShuffle by preference(UseLegacyShuffleKey, true)
-    var rememberShuffleAndRepeat by preference(true)
+    var rememberShuffleAndRepeat by preference(!MulicFeatures.MINIMAL_SETTINGS)
     var shuffleEnabled by preference(false)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")
     var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
@@ -829,7 +829,7 @@ class Settings(
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
     var autoDownloadSavedCollections by preference(false)
-    var autoDownloadPlaylistAdditions by preference(AutoDownloadPlaylistAdditionsKey, false)
+    var autoDownloadPlaylistAdditions by preference(AutoDownloadPlaylistAdditionsKey, MulicFeatures.MINIMAL_SETTINGS)
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
     var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
     var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
@@ -994,7 +994,7 @@ class Settings(
     var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
-    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
+    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, !MulicFeatures.MINIMAL_SETTINGS)
     var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
     var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
 

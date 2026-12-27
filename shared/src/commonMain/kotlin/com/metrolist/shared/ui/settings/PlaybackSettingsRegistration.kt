@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playback.automix.Automix
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
@@ -315,7 +316,8 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
         }
-        group("queue", stringResource(Res.string.queue)) {
+        if (!MulicFeatures.MINIMAL_SETTINGS) {
+            group("queue", stringResource(Res.string.queue)) {
             switch(
                 id = "legacyShuffle",
                 title = stringResource(Res.string.legacy_shuffle),
@@ -483,6 +485,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 selectedChoiceId = settings.keepScreenOnMode.name,
                 description = stringResource(Res.string.settings_screen_awake_summary),
             ) { settings.keepScreenOnMode = KeepScreenOnMode.valueOf(it) }
+        }
         }
     }
     if (confirmAutomixMobileData) {

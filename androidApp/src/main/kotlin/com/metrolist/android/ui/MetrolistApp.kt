@@ -434,12 +434,12 @@ fun MetrolistApp(
         onStopOrDispose { }
     }
 
-    val materialYouEnabled = Settings.shared.materialYouEnabled
-    val songArtworkColorsEnabled = materialYouEnabled && Settings.shared.dynamicTheme
+    val materialYouEnabled = if (MulicFeatures.MINIMAL_SETTINGS) false else Settings.shared.materialYouEnabled
+    val songArtworkColorsEnabled = !MulicFeatures.MINIMAL_SETTINGS && materialYouEnabled && Settings.shared.dynamicTheme
 
     Settings.shared.systemInDarkTheme = isSystemInDarkTheme()
-    val darkTheme = Settings.shared.getCurrentThemeIsDark()
-    val pureBlack = Settings.shared.isPureBlackTheme(darkTheme)
+    val darkTheme = if (MulicFeatures.MINIMAL_SETTINGS) true else Settings.shared.getCurrentThemeIsDark()
+    val pureBlack = if (MulicFeatures.MINIMAL_SETTINGS) false else Settings.shared.isPureBlackTheme(darkTheme)
 
     val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(authManager) {
@@ -455,7 +455,7 @@ fun MetrolistApp(
 
     val systemJvmLocale = AppLocale.systemLocale(context)
     val contentCountry = Settings.shared.contentCountry
-    val contentLanguage = Settings.shared.contentLanguage
+    val contentLanguage = if (MulicFeatures.ENGLISH_ONLY_UI) "en" else Settings.shared.contentLanguage
     // Not in composition: it writes settings that startup code also writes, which fails the snapshot apply.
     LaunchedEffect(contentCountry, contentLanguage, systemJvmLocale) {
         GlobalYouTube.applyContentRegion(

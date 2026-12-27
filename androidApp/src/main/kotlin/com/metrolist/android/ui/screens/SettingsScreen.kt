@@ -356,17 +356,19 @@ fun SettingsScreen(
 
     val availablePages =
         buildSet {
-            add(SettingsPageId.FONTS)
-            add(SettingsPageId.PLAYER_STYLE)
-            add(SettingsPageId.PLAYER_ARTWORK)
-            add(SettingsPageId.MINI_PLAYER_STYLE)
-            add(SettingsPageId.LYRICS_SOURCES)
-            if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
-                add(SettingsPageId.LYRICS_AI_TRANSLATION)
-                add(SettingsPageId.LYRICS_ROMANIZATION)
+            if (!MulicFeatures.MINIMAL_SETTINGS) {
+                add(SettingsPageId.FONTS)
+                add(SettingsPageId.PLAYER_STYLE)
+                add(SettingsPageId.PLAYER_ARTWORK)
+                add(SettingsPageId.MINI_PLAYER_STYLE)
+                add(SettingsPageId.LYRICS_SOURCES)
+                if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
+                    add(SettingsPageId.LYRICS_AI_TRANSLATION)
+                    add(SettingsPageId.LYRICS_ROMANIZATION)
+                }
+                add(SettingsPageId.HIDDEN_HOME_ITEMS)
+                add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             }
-            add(SettingsPageId.HIDDEN_HOME_ITEMS)
-            add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             add(SettingsPageId.BLOCKED_ARTISTS)
             add(SettingsPageId.BLOCKED_SONGS)
             add(SettingsPageId.STORAGE)
@@ -381,7 +383,9 @@ fun SettingsScreen(
                 add(SettingsPageId.DEVTOOLS)
                 add(SettingsPageId.PLAYBACK_BENCHMARK)
             }
-            add(SettingsPageId.ANDROID_AUTO)
+            if (!MulicFeatures.MINIMAL_SETTINGS) {
+                add(SettingsPageId.ANDROID_AUTO)
+            }
         }
 
     fun openSupportedLinks() {
@@ -467,7 +471,9 @@ fun SettingsScreen(
                         ),
                     hostChoices =
                         buildMap {
-                            put(SettingsHostChoice.CONTENT_LANGUAGE, contentLanguageChoices)
+                            if (!MulicFeatures.ENGLISH_ONLY_UI && !MulicFeatures.MINIMAL_SETTINGS) {
+                                put(SettingsHostChoice.CONTENT_LANGUAGE, contentLanguageChoices)
+                            }
                             put(SettingsHostChoice.CONTENT_COUNTRY, contentCountryChoices)
                             if (!MulicFeatures.ENGLISH_ONLY_UI) {
                                 put(SettingsHostChoice.APP_LANGUAGE, contentLanguageChoices)
@@ -475,7 +481,9 @@ fun SettingsScreen(
                             if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
                                 put(SettingsHostChoice.LYRICS_TARGET_LANGUAGE, lyricsTargetLanguageChoices)
                             }
-                            put(SettingsHostChoice.APP_ICON, appIconChoices)
+                            if (!MulicFeatures.MINIMAL_SETTINGS) {
+                                put(SettingsHostChoice.APP_ICON, appIconChoices)
+                            }
                         },
                     onAppIconClick = {
                         availableAppIcons = getAvailableAppIcons(context)

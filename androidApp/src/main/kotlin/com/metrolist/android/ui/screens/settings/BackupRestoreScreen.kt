@@ -195,6 +195,7 @@ import com.metrolist.shared.generated.resources.restore_stage_verifying_database
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.youtube_music
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.musiclink.PendingPlaylistImport
 import com.metrolist.shared.playlistimport.AppleMusicPlaylistImporter
 import com.metrolist.shared.playlistimport.CsvColumnMapping
@@ -1862,36 +1863,38 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         MulicCloudSyncSection(database = database)
-        val frequency = AutoBackupFrequency.fromSetting(appSettings.autoBackupFrequency)
-        SettingsSubScreenGroup(
-            title = stringResource(Res.string.automatic_backup),
-            description = stringResource(Res.string.automatic_backup_location),
-            items =
-                listOf(
-                    switchSettingsItem(
-                        title = stringResource(Res.string.automatic_backup),
-                        description = stringResource(Res.string.automatic_backup_description),
-                        checked = appSettings.autoBackupEnabled,
-                        currentChecked = { appSettings.autoBackupEnabled },
-                        onCheckedChange = { appSettings.autoBackupEnabled = it },
+        if (!MulicFeatures.MINIMAL_SETTINGS) {
+            val frequency = AutoBackupFrequency.fromSetting(appSettings.autoBackupFrequency)
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.automatic_backup),
+                description = stringResource(Res.string.automatic_backup_location),
+                items =
+                    listOf(
+                        switchSettingsItem(
+                            title = stringResource(Res.string.automatic_backup),
+                            description = stringResource(Res.string.automatic_backup_description),
+                            checked = appSettings.autoBackupEnabled,
+                            currentChecked = { appSettings.autoBackupEnabled },
+                            onCheckedChange = { appSettings.autoBackupEnabled = it },
+                        ),
+                        listChooserSettingsItem(
+                            title = stringResource(Res.string.automatic_backup_frequency),
+                            options = AutoBackupFrequency.entries,
+                            selectedOption = frequency,
+                            optionToString = { selectedFrequency ->
+                                stringResource(
+                                    when (selectedFrequency) {
+                                        AutoBackupFrequency.DAILY -> Res.string.automatic_backup_daily
+                                        AutoBackupFrequency.WEEKLY -> Res.string.automatic_backup_weekly
+                                        AutoBackupFrequency.MONTHLY -> Res.string.automatic_backup_monthly
+                                    },
+                                )
+                            },
+                            enabled = appSettings.autoBackupEnabled,
+                        ) { selectedFrequency -> appSettings.autoBackupFrequency = selectedFrequency.name },
                     ),
-                    listChooserSettingsItem(
-                        title = stringResource(Res.string.automatic_backup_frequency),
-                        options = AutoBackupFrequency.entries,
-                        selectedOption = frequency,
-                        optionToString = { selectedFrequency ->
-                            stringResource(
-                                when (selectedFrequency) {
-                                    AutoBackupFrequency.DAILY -> Res.string.automatic_backup_daily
-                                    AutoBackupFrequency.WEEKLY -> Res.string.automatic_backup_weekly
-                                    AutoBackupFrequency.MONTHLY -> Res.string.automatic_backup_monthly
-                                },
-                            )
-                        },
-                        enabled = appSettings.autoBackupEnabled,
-                    ) { selectedFrequency -> appSettings.autoBackupFrequency = selectedFrequency.name },
-                ),
-        )
+            )
+        }
         if (isBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         SettingsSubScreenGroup(
             title = stringResource(Res.string.backup_restore_title),
@@ -1926,7 +1929,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             shareBackupAfterWarning = true
                             showBackupWarning = true
                         },
-                    ),
+                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.action_restore),
                         description =
@@ -1958,7 +1961,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             }
                         },
                     ),
-                    legacyRecoveryCopy?.let {
+                    legacyRecoveryCopy?.takeUnless { MulicFeatures.MINIMAL_SETTINGS }?.let {
                         SettingsSubScreenItem(
                             title = stringResource(Res.string.legacy_recovery_export_title),
                             description = stringResource(Res.string.legacy_recovery_export_desc),
@@ -1973,7 +1976,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         description = stringResource(Res.string.metrolist_merge_desc),
                         enabled = controlsEnabled,
                         onClick = ::pickLibraryToMerge,
-                    ),
+                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.foreign_import_title),
                         description =
@@ -1984,12 +1987,13 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             },
                         enabled = controlsEnabled,
                         onClick = ::pickLibraryToMerge,
-                    ),
+                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
                 ),
         )
 
-        SettingsSubScreenGroup(
-            title = stringResource(Res.string.playlist_imports_title),
+        if (!MulicFeatures.MINIMAL_SETTINGS) {
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.playlist_imports_title),
             items =
                 listOf(
                     SettingsSubScreenItem(
@@ -2060,7 +2064,8 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         },
                     ),
                 ),
-        )
+            )
+        }
     }
 }
 
