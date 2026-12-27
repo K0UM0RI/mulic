@@ -210,6 +210,8 @@ internal fun extractSafeIntentFallbackUrl(url: String): String? {
             .getOrNull()
             ?.getStringExtra("browser_fallback_url")
             ?: return null
+    val uri = runCatching { Url(fallback) }.getOrNull() ?: return null
+    if (uri.host.equals("play.google.com", ignoreCase = true)) return null
     return fallback.takeIf {
         it.isNotBlank() && loginNavigationAction(it, isPopup = false) == LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
     }
