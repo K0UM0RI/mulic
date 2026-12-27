@@ -43,7 +43,7 @@ object MulicFeatures {
     const val ENGLISH_ONLY_UI = true
 
     /** Hide non-essential settings pages/options and lock requested defaults while preserving upstream code. */
-    const val MINIMAL_SETTINGS = true
+    const val MINIMAL_SETTINGS = false
 
     val DEFAULT_HIDDEN_HOME_SECTIONS: Set<String> = setOf("trending", "album_charts")
 
