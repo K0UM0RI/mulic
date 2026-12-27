@@ -268,7 +268,13 @@ fun LoginScreen(
     val database: MusicDatabase = koinInject()
     val authManager = AuthManager()
 
+    var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
+    var isLoading by remember { mutableStateOf(true) }
+    var onYouTubeMusic by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val loginError = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))
     var finishDispatched by remember { mutableStateOf(false) }
+    var switchingAccountNavigated by remember { mutableStateOf(false) }
 
     fun restartIntoApp() {
         if (finishDispatched) return
@@ -278,8 +284,13 @@ fun LoginScreen(
                 .apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 }
-        context.startActivitySafely(launchIntent)
-        context.findActivity()?.finish()
+        if (context.startActivitySafely(launchIntent)) {
+            context.findActivity()?.finish()
+        } else {
+            finishDispatched = false
+            errorMessage = loginError
+            loginStage = LoginStage.Authenticating
+        }
     }
 
     val driveConsentLauncher =
@@ -323,11 +334,6 @@ fun LoginScreen(
             }
         }
     val coroutineScope = rememberCoroutineScope()
-    var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
-    var isLoading by remember { mutableStateOf(true) }
-    var onYouTubeMusic by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    val loginError = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))
     val isTv = LocalIsTv.current
     var tvWarningAccepted by remember { mutableStateOf(!isTv) }
     val tvWebViewFocusRequester = remember { FocusRequester() }
@@ -374,6 +380,7 @@ fun LoginScreen(
                 else -> "https://music.youtube.com/$url"
             }
         pendingAuthData = null
+        switchingAccountNavigated = false
         loginStage = LoginStage.SwitchingAccount
         webViewRef?.loadUrl(absoluteUrl)
     }
@@ -566,19 +573,19 @@ fun LoginScreen(
     fun onPageFinishedForLogin(
         url: String?,
         completeSignIn: Boolean = false,
-    ) {
+    ): Boolean {
         val onYtm = isYouTubeMusicUrl(url)
         onYouTubeMusic = onYtm
-        if (!onYtm) return
-        if (activeAuthJob?.isActive == true) return
+        if (!onYtm) return false
+        if (activeAuthJob?.isActive == true) return false
         YtLogger.w("LoginScreen", "Sign-in page loaded stage=$loginStage manual=$completeSignIn")
 
-        when (loginStage) {
+        return when (loginStage) {
             LoginStage.Authenticating -> {
                 CookieManager.getInstance().flush()
                 val hasAuthCookie =
                     hasSupportedYouTubeAuthCookie(CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty())
-                if (!completeSignIn && !hasAuthCookie) return
+                if (!completeSignIn && !hasAuthCookie) return false
                 errorMessage = null
                 loginStage = LoginStage.CheckingAccounts
                 activeAuthJob =
@@ -593,15 +600,17 @@ fun LoginScreen(
                             }
                         checkAvailableAccounts(authData)
                     }
+                true
             }
 
             LoginStage.SwitchingAccount, LoginStage.BrowsingAccounts -> {
-                if (loginStage == LoginStage.BrowsingAccounts && !completeSignIn) return
+                if (loginStage == LoginStage.BrowsingAccounts && !completeSignIn) return false
                 if (loginStage == LoginStage.SwitchingAccount && !completeSignIn) {
+                    if (!switchingAccountNavigated) return false
                     CookieManager.getInstance().flush()
                     val hasAuthCookie =
                         hasSupportedYouTubeAuthCookie(CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty())
-                    if (!hasAuthCookie) return
+                    if (!hasAuthCookie) return false
                 }
                 errorMessage = null
                 loginStage = LoginStage.Completing
@@ -617,9 +626,11 @@ fun LoginScreen(
                             }
                         finalizeLogin(authData)
                     }
+                true
             }
 
             else -> {
+                false
             }
         }
     }
@@ -710,7 +721,10 @@ fun LoginScreen(
                                         super.onPageStarted(view, url, favicon)
                                         isLoading = true
                                         errorMessage = null
-                                        onYouTubeMusic = isYouTubeMusicUrl(url)
+                                        val onYtm = isYouTubeMusicUrl(url)
+                                        onYouTubeMusic = onYtm
+                                        if (!onYtm) pendingAuthData = null
+                                        if (loginStage == LoginStage.SwitchingAccount) switchingAccountNavigated = true
                                     }
 
                                     override fun onPageFinished(
@@ -729,7 +743,7 @@ fun LoginScreen(
                                         super.doUpdateVisitedHistory(view, url, isReload)
                                         val onYtm = isYouTubeMusicUrl(url)
                                         onYouTubeMusic = onYtm
-                                        if (onYtm && (loginStage == LoginStage.Authenticating || loginStage == LoginStage.SwitchingAccount)) {
+                                        if (onYtm && loginStage == LoginStage.Authenticating) {
                                             onPageFinishedForLogin(url)
                                         }
                                     }
@@ -760,8 +774,12 @@ fun LoginScreen(
                                             hasSupportedYouTubeAuthCookie(
                                                 CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty(),
                                             )
-                                        if (isYouTubeMusicUrl(currentUrl) && hasAuthCookie) {
+                                        if (
+                                            loginStage == LoginStage.Authenticating &&
+                                            isYouTubeMusicUrl(currentUrl) &&
+                                            hasAuthCookie &&
                                             onPageFinishedForLogin(currentUrl)
+                                        ) {
                                             return
                                         }
                                         scope.launch { errorMessage = getString(Res.string.page_load_failed_with_error, error.description) }
@@ -993,7 +1011,8 @@ fun LoginScreen(
                                         activeAuthJob =
                                             coroutineScope.launch {
                                                 val authData =
-                                                    pendingAuthData ?: extractAuthDataWithRetry(webViewRef) ?: run {
+                                                    (if (isYouTubeMusicUrl(webViewRef?.url)) extractAuthDataWithRetry(webViewRef) ?: pendingAuthData else null)
+                                                        ?: run {
                                                         errorMessage = getString(Res.string.authentication_data_extraction_failed)
                                                         loginStage = LoginStage.Authenticating
                                                         return@launch
