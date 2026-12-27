@@ -406,7 +406,7 @@ class Settings(
     var explicitOnly by preference(ExplicitOnlyKey, false)
     var hideVideoSongs by preference(false)
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey, false)
-    var hidePodcasts by preference(MulicFeatures.HIDE_BLOAT_FEATURES)
+    var hidePodcasts by preference(false)
     var hidePlaylistRecommendations by preference(HidePlaylistRecommendationsKey, false)
     var hideShortSongs by preference(HideShortSongsKey, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey, 30)
