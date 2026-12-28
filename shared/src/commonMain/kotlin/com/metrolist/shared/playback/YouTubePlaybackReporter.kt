@@ -9,6 +9,7 @@ import com.metrolist.shared.api.YouTubeRepository.PlaybackTrackingSession
 import com.metrolist.shared.auth.isDelegatedSessionLookupPending
 import com.metrolist.shared.auth.isDelegationInstallationOf
 import com.metrolist.shared.auth.requestDelegatedSessionResolution
+import com.metrolist.shared.mulic.MulicPendingReplayClaims
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -666,7 +667,12 @@ class YouTubePlaybackReporter internal constructor(
                     var attempt = firstAttempt
                     try {
                         while (true) {
-                            val nextDelay = drainPending()
+                            val nextDelay =
+                                try {
+                                    drainPending()
+                                } finally {
+                                    MulicPendingReplayClaims.release(this@YouTubePlaybackReporter)
+                                }
                             attempt.complete(Unit)
                             if (nextDelay == null) {
                                 changes.receive()
@@ -712,6 +718,7 @@ class YouTubePlaybackReporter internal constructor(
                 continue
             }
             if (report.nextAttemptAtMs > epochTimeMs()) continue
+            if (!MulicPendingReplayClaims.claim(this, report.id)) continue
             val playbackSession = repository.playbackTrackingSession()
             if (!isReplayCurrent(accountKey, playbackSession)) return null
             if (!canReplayPending(report.id, playbackSession)) continue
@@ -842,6 +849,10 @@ class YouTubePlaybackReporter internal constructor(
         private const val OFFLINE_CHECKPOINT_MS = 30_000L
         private const val DELEGATION_WAIT_MS = 15_000L
         private const val DELEGATION_POLL_MS = 500L
+
+        /** True while a listen that is still playing, or its replacement, owns the queued report. */
+        internal fun ownsPendingReport(id: String): Boolean = pendingDrainLock.withLock { id in activePendingIds }
+
         private val pendingDrainLock = ReentrantLock()
         private var pendingDrainJob: Job? = null
         private var pendingDrainAttempt: CompletableDeferred<Unit>? = null
