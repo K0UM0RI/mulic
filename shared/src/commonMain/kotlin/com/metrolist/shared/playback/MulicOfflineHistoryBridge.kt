@@ -4,6 +4,7 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.auth.isDelegatedSessionLookupPending
 import com.metrolist.shared.auth.requestDelegatedSessionResolution
 import com.metrolist.shared.mulic.MulicFeatures
+import com.metrolist.shared.mulic.MulicPendingReplayClaims
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
@@ -45,9 +46,27 @@ object MulicOfflineHistoryBridge {
                 .filter { it.accountKey == accountKey && it.pings.isNotEmpty() && it.nextAttemptAtMs <= nowMs }
                 .take(maxReportsPerRun)
 
+        val claimOwner = Any()
+        try {
+            return replay(candidates, claimOwner, accountKey, repository, throttleMs)
+        } finally {
+            MulicPendingReplayClaims.release(claimOwner)
+        }
+    }
+
+    private suspend fun replay(
+        candidates: List<PendingYouTubePlaybackReport>,
+        claimOwner: Any,
+        accountKey: String,
+        repository: YouTubeRepository,
+        throttleMs: Long,
+    ): Int {
         var flushedReports = 0
-        for ((index, report) in candidates.withIndex()) {
+        for ((index, candidate) in candidates.withIndex()) {
             if (!PlaybackNetworkStateStore.current.connected) break
+            if (!MulicPendingReplayClaims.claim(claimOwner, candidate.id)) continue
+            // The reporter may have sent some or all of this report since the candidates were read.
+            val report = queuedReport(candidate.id)?.takeIf { it.nextAttemptAtMs <= Clock.System.now().toEpochMilliseconds() } ?: continue
             val playbackSession = repository.playbackTrackingSession()
             if (repository.playbackReportingAccountKey() != accountKey) break
 
@@ -73,6 +92,10 @@ object MulicOfflineHistoryBridge {
             var opened = report.pings.none { it is PendingYouTubePlaybackPing.Start }
             var reportComplete = true
             for (ping in report.pings) {
+                if (queuedReport(report.id)?.pings?.contains(ping) != true) {
+                    reportComplete = false
+                    break
+                }
                 val success =
                     try {
                         when (ping) {
@@ -124,4 +147,11 @@ object MulicOfflineHistoryBridge {
         }
         return flushedReports
     }
+
+    /** The queued report, unless the reporter still owns it because its song is playing. */
+    private fun queuedReport(id: String): PendingYouTubePlaybackReport? =
+        PendingYouTubePlaybackReportStore
+            .all()
+            .firstOrNull { it.id == id && it.pings.isNotEmpty() }
+            ?.takeUnless { YouTubePlaybackReporter.ownsPendingReport(id) }
 }
