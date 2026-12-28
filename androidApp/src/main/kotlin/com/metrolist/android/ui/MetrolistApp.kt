@@ -692,7 +692,9 @@ fun MetrolistApp(
             }
         }
 
-        SupportPrompt()
+        if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
+            SupportPrompt()
+        }
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(

@@ -4774,7 +4774,7 @@
     <!-- Translators: Imperative action label for sign in before spotify import; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Error message about unknown; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for filename in the Backup & Restore. -->
-    <string name="backup_filename_prefix" translatable="false">metrolist-backup</string>
+    <string name="backup_filename_prefix" translatable="false">mulic-backup</string>
     <!-- Translators: Imperative action label for create backup countdown in the Backup & Restore. %1$d is the seconds remaining before backup creation. -->
     <string name="create_backup_countdown">Create backup (%1$d)</string>
 
@@ -5663,7 +5663,7 @@
     <string name="import_error_playlist_tracks_unavailable">Could not load the playlist's tracks from %1$s. Export the playlist and paste the track list.</string>
     <string name="import_error_album_tracks_unavailable">Could not load the album's tracks from %1$s. Export the album and paste the track list.</string>
 <string name="audio_boost">Preamp</string>
-<string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
+<string name="equalizer_usage_warning">Mulic assumes no responsibility for your use of the equalizer.</string>
 <string name="playlist_cover_updated">Playlist cover updated</string>
 <string name="login">Login</string>
 <string name="app_version">App version</string>
@@ -6333,4 +6333,14 @@
     <string name="mulic_settings_sources_sharing_desc">Artist artwork sources and song share links</string>
     <string name="mulic_settings_lyrics_display">Display &amp; advanced</string>
     <string name="mulic_settings_lyrics_display_desc">Typography, accessibility, and advanced lyrics options</string>
+    <string name="mulic_about_website">Website</string>
+    <string name="mulic_about_issues">Issues</string>
+    <string name="mulic_about_maintainer_section">Maintainer</string>
+    <string name="mulic_about_maintainer_role">Mulic maintainer</string>
+    <string name="mulic_about_based_on_section">Upstream</string>
+    <string name="mulic_about_based_on_title">Based on Metrolist</string>
+    <string name="mulic_about_based_on_desc">Independent GPL-3.0 fork built on Metrolist</string>
+    <string name="mulic_about_upstream_contributors">Metrolist contributors</string>
+    <string name="mulic_about_privacy_policy">Privacy policy</string>
+    <string name="mulic_about_terms">Terms of service</string>
 </resources>

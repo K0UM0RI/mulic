@@ -6,6 +6,7 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
+import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
@@ -629,8 +630,8 @@ class LyricsTranslationClient(
             parse = ::extractOpenAiContent,
             applyHeaders = {
                 if (apiKey.isNotBlank()) header("Authorization", "Bearer ${apiKey.trim()}")
-                header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
-                header("X-Title", "Metrolist")
+                header("HTTP-Referer", MulicConfig.REPO_URL)
+                header("X-Title", MulicConfig.APP_NAME)
                 applyOpenCodeGoHeaders(provider, url)
             },
         )

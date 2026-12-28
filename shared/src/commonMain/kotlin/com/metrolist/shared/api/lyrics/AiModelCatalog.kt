@@ -6,6 +6,7 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.network.readTextLimited
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -172,8 +173,8 @@ class AiModelCatalog(
                     .prepareGet(url) {
                         timeout { requestTimeoutMillis = 20_000 }
                         if (preset.id == "OpenRouter" || url.contains("openrouter.ai")) {
-                            header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
-                            header("X-Title", "Metrolist")
+                            header("HTTP-Referer", MulicConfig.REPO_URL)
+                            header("X-Title", MulicConfig.APP_NAME)
                         }
                         if (apiKey.isNotBlank()) {
                             when (preset.protocol) {

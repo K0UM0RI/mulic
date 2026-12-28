@@ -9,12 +9,23 @@ object MulicConfig {
     const val APPLICATION_ID = "com.koumori.mulic"
     const val GITHUB_OWNER = "K0UM0RI"
     const val GITHUB_REPO = "mulic"
+    const val MAINTAINER_NAME = "K0UM0RI"
+    const val MAINTAINER_GITHUB_URL = "https://github.com/$GITHUB_OWNER"
+
+    const val REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
+    const val ISSUES_URL = "$REPO_URL/issues"
+    const val LICENSE_URL = "$REPO_URL/blob/mulic/LICENSE"
+    const val WEBSITE_URL = "https://k0um0ri.github.io/mulic/"
+    const val PRIVACY_POLICY_URL = "https://k0um0ri.github.io/mulic/privacy.html"
+    const val TERMS_URL = "https://k0um0ri.github.io/mulic/terms.html"
+    const val UPSTREAM_REPO_URL = "https://github.com/MetrolistGroup/Metrolist"
 
     const val RELEASES_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases?per_page=50"
     const val LATEST_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
     const val NIGHTLY_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/tags/nightly"
 
     const val APK_NAME = "Mulic.apk"
+    const val BACKUP_FILENAME_PREFIX = "mulic-backup"
     const val UPDATE_CACHE_SOURCE = "github-releases-mulic-v1"
 }
 
