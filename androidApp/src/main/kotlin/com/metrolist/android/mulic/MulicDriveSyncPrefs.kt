@@ -41,6 +41,15 @@ internal class MulicDriveSyncPrefs(
             }
         }
 
+    val deletedKeys: Set<String>
+        get() = prefs.getStringSet(KEY_DELETED_KEYS, null)?.toSet().orEmpty()
+
+    fun addDeletedKeys(keys: Set<String>) =
+        synchronized(deletedKeysLock) {
+            val current = deletedKeys
+            if (!current.containsAll(keys)) prefs.edit { putStringSet(KEY_DELETED_KEYS, current + keys) }
+        }
+
     val deviceId: String
         get() {
             val existing = prefs.getString(KEY_DEVICE_ID, null)
@@ -51,6 +60,7 @@ internal class MulicDriveSyncPrefs(
         }
 
     private companion object {
+        val deletedKeysLock = Any()
         const val PREFS_NAME = "mulic_drive_sync"
         const val KEY_CONNECTED_EMAIL = "connected_email"
         const val KEY_AUTO_SYNC = "auto_sync_enabled"
@@ -58,5 +68,6 @@ internal class MulicDriveSyncPrefs(
         const val KEY_LAST_SYNC_SUMMARY = "last_sync_summary"
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_DEVICE_ID = "device_id"
+        const val KEY_DELETED_KEYS = "deleted_keys"
     }
 }

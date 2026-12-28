@@ -6320,6 +6320,7 @@
     <string name="mulic_drive_sync_auto_desc">Sync automatically every 12 hours when connected to the internet.</string>
     <string name="mulic_drive_sync_disconnect">Disconnect Google Drive</string>
     <string name="mulic_drive_sync_disconnect_desc">Stop syncing stats and sign out of Google Drive.</string>
+    <string name="mulic_drive_sync_unreadable">The stats backup in Google Drive can't be read, so it was left unchanged. Update Mulic and try again.</string>
     <string name="mulic_drive_sync_sign_in_failed">Google sign-in failed. Check your OAuth SHA-1 setup.</string>
     <string name="mulic_settings_layout_display">Layout &amp; display</string>
     <string name="mulic_settings_layout_display_desc">Library grid, list layout, and display density</string>

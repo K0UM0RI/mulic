@@ -2,6 +2,7 @@ package com.metrolist.shared.mulic
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -96,6 +97,49 @@ class MulicStatsSyncMergerTest {
     }
 
     @Test
+    fun deletedPlaysAreNotImportedAgain() {
+        val kept = event("s1", 1_000L)
+        val deleted = event("s2", 2_000L)
+
+        val result =
+            MulicStatsSyncMerger.merge(
+                local = listOf(kept),
+                remote = listOf(kept, deleted),
+                localDeletedKeys = setOf(deleted.syncKey),
+            )
+        assertEquals(listOf("s1"), result.mergedEvents.map { it.songId })
+        assertTrue(result.toImportLocally.isEmpty())
+        assertTrue(result.toDeleteLocally.isEmpty())
+        assertTrue(result.hasLocalAdditions)
+        assertEquals(setOf(deleted.syncKey), result.deletedKeys)
+    }
+
+    @Test
+    fun deletionsFromAnotherDeviceApplyOnce() {
+        val deleted = event("s1", 1_000L)
+        val keys = setOf(deleted.syncKey)
+
+        val firstSync = MulicStatsSyncMerger.merge(listOf(deleted), emptyList(), remoteDeletedKeys = keys)
+        assertEquals(keys, firstSync.toDeleteLocally)
+        assertTrue(firstSync.mergedEvents.isEmpty())
+        assertFalse(firstSync.hasLocalAdditions)
+
+        val afterBackupRestore = MulicStatsSyncMerger.merge(listOf(deleted), emptyList(), keys, keys)
+        assertTrue(afterBackupRestore.toDeleteLocally.isEmpty())
+        assertFalse(afterBackupRestore.hasLocalAdditions)
+    }
+
+    @Test
+    fun rejectsUnreadablePayloads() {
+        val newerSchema = MulicStatsSyncPayload(schemaVersion = 2, updatedAtEpochMs = 1L, deviceId = "dev-1", events = emptyList())
+
+        assertFailsWith<IllegalArgumentException> { MulicStatsSyncMerger.decodePayload("""{"schemaVersion":1,"events":[""") }
+        assertFailsWith<IllegalArgumentException> {
+            MulicStatsSyncMerger.decodePayload(MulicStatsSyncMerger.encodePayload(newerSchema))
+        }
+    }
+
+    @Test
     fun jsonRoundTripPreservesPayload() {
         val payload =
             MulicStatsSyncPayload(
@@ -103,6 +147,7 @@ class MulicStatsSyncMergerTest {
                 updatedAtEpochMs = 1_700_000_000_000L,
                 deviceId = "dev-1",
                 events = listOf(event("s1", 12_345L, album = "Test Album", token = "tok-1")),
+                deletedKeys = setOf("tok:tok-2"),
             )
         val encoded = MulicStatsSyncMerger.encodePayload(payload)
         val decoded = MulicStatsSyncMerger.decodePayload(encoded)
