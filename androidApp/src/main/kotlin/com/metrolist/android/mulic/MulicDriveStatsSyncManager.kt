@@ -3,8 +3,12 @@ package com.metrolist.android.mulic
 import android.accounts.Account
 import android.content.Context
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.mulic_drive_sync_unreadable
+import com.metrolist.shared.mulic.MulicHistoryDeletions
 import com.metrolist.shared.mulic.MulicStatsSyncMerger
 import com.metrolist.shared.mulic.MulicStatsSyncPayload
+import com.metrolist.shared.mulic.deleteMulicStatsEvents
 import com.metrolist.shared.mulic.exportMulicStatsEvents
 import com.metrolist.shared.mulic.importMulicStatsEvents
 import kotlinx.coroutines.CancellationException
@@ -13,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jetbrains.compose.resources.getString
+import java.io.IOException
 
 data class MulicDriveSyncUiState(
     val connectedEmail: String? = null,
@@ -37,6 +43,14 @@ object MulicDriveStatsSyncManager {
     private val syncMutex = Mutex()
     private val _state = MutableStateFlow(MulicDriveSyncUiState())
     val state: StateFlow<MulicDriveSyncUiState> = _state.asStateFlow()
+
+    /** Remembers deleted plays on devices that have synced, including while Drive is disconnected. */
+    fun trackHistoryDeletions(context: Context) {
+        val prefs = MulicDriveSyncPrefs(context)
+        MulicHistoryDeletions.recorder = { keys ->
+            if (prefs.connectedEmail != null || prefs.lastSyncEpochMs > 0L) prefs.addDeletedKeys(keys)
+        }
+    }
 
     fun refreshState(context: Context) {
         val prefs = MulicDriveSyncPrefs(context)
@@ -114,13 +128,26 @@ object MulicDriveStatsSyncManager {
                     primaryFile?.let { file ->
                         MulicDriveAppDataClient.downloadFileText(appContext, file.id, accountOverride)
                     }
-                val remoteEvents =
-                    remoteRaw
-                        ?.takeIf(String::isNotBlank)
-                        ?.let { raw -> runCatching { MulicStatsSyncMerger.decodePayload(raw).events }.getOrDefault(emptyList()) }
-                        .orEmpty()
+                // Stop here if the file cannot be read. Treating it as empty would overwrite the synced history.
+                val remotePayload =
+                    remoteRaw?.takeIf(String::isNotBlank)?.let { raw ->
+                        try {
+                            MulicStatsSyncMerger.decodePayload(raw)
+                        } catch (e: IllegalArgumentException) {
+                            throw IOException(getString(Res.string.mulic_drive_sync_unreadable), e)
+                        }
+                    }
+                val remoteEvents = remotePayload?.events.orEmpty()
 
-                val mergeResult = MulicStatsSyncMerger.merge(localEvents, remoteEvents)
+                val mergeResult =
+                    MulicStatsSyncMerger.merge(
+                        local = localEvents,
+                        remote = remoteEvents,
+                        localDeletedKeys = prefs.deletedKeys,
+                        remoteDeletedKeys = remotePayload?.deletedKeys.orEmpty(),
+                    )
+                database.deleteMulicStatsEvents(mergeResult.toDeleteLocally)
+                prefs.addDeletedKeys(mergeResult.deletedKeys)
                 val importedCount =
                     if (mergeResult.toImportLocally.isNotEmpty()) {
                         database.importMulicStatsEvents(mergeResult.toImportLocally)
@@ -150,6 +177,7 @@ object MulicDriveStatsSyncManager {
                             updatedAtEpochMs = now,
                             deviceId = prefs.deviceId,
                             events = mergeResult.mergedEvents,
+                            deletedKeys = mergeResult.deletedKeys,
                         )
                     MulicDriveAppDataClient.uploadFileText(
                         context = appContext,

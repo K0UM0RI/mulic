@@ -37,6 +37,7 @@ import com.metrolist.android.carlights.CarLights
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
+import com.metrolist.android.mulic.MulicDriveStatsSyncManager
 import com.metrolist.android.mulic.MulicDriveStatsSyncWorker
 import com.metrolist.android.mulic.MulicOfflineHistorySyncWorker
 import com.metrolist.android.onboarding.LegacyInstallMigration
@@ -455,6 +456,7 @@ class App :
             MulicOfflineHistorySyncWorker.observeAndSchedule(this, get<CoroutineScope>())
         }
         if (MulicFeatures.DRIVE_APPDATA_STATS_SYNC) {
+            MulicDriveStatsSyncManager.trackHistoryDeletions(this)
             MulicDriveStatsSyncWorker.scheduleFromPrefs(this)
         }
 

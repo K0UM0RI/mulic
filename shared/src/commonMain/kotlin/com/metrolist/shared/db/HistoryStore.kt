@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.mulic.recordMulicHistoryDeletions
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -560,6 +561,7 @@ suspend fun MusicDatabase.deleteHistoryEntries(
                 .distinct()
         removeRemote(tokens)
     }
+    recordMulicHistoryDeletions(ids)
     withDatabaseTransaction {
         chunks.forEach { dao().deleteHistoryIds(it) }
     }
