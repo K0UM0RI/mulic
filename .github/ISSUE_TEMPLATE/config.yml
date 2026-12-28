@@ -1,1 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
+contact_links:
+  - name: Mulic Releases
+    url: https://github.com/K0UM0RI/mulic/releases
+    about: Download the latest signed Mulic APK or check release notes.
+  - name: Upstream Metrolist
+    url: https://github.com/MetrolistGroup/Metrolist
+    about: Report issues that apply to upstream Metrolist rather than Mulic-specific changes.
