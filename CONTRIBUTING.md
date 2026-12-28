@@ -17,7 +17,7 @@ Mulic is an Android-focused fork of [Metrolist](https://github.com/MetrolistGrou
 ## Building & Testing
 
 - Upstream Metrolist builds require **Java 25**, **Android compileSdk 37.2**, and **NDK 30.0.16248370**.
-- Pull requests automatically run the **Mulic PR Check** workflow (`.github/workflows/mulic-pr-check.yml`), which validates `strings.xml`, runs `:shared:jvmTest`, and compiles `:androidApp:compileStandardDebugKotlin`.
+- Pull requests automatically run the **Mulic PR Check** workflow (`.github/workflows/mulic-pr-check.yml`), which validates `strings.xml`, runs `:shared:testAndroidHostTest`, and compiles `:androidApp:compileStandardDebugKotlin`.
 - Add unit tests under `shared/src/commonTest/` for sync/merge logic, parsers, codecs, backup/restore, or data-integrity fixes.
 
 ## Pull Request Guidelines

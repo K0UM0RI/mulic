@@ -49,6 +49,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew ":shared:jvmTest" ":androidApp:compileStandardDebugKotlin" \
+          ./gradlew ":shared:testAndroidHostTest" ":androidApp:compileStandardDebugKotlin" \
             --no-daemon --no-configuration-cache \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=512m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
