@@ -887,7 +887,7 @@ class Settings(
     var lastFmUsername by preference("")
     var lastFmSession by preference("")
     var lastFmSessionExpired by preference(false)
-    var lastFmEnabled by preference(!MulicFeatures.HIDE_BLOAT_FEATURES)
+    var lastFmEnabled by preference(true)
     var lastFmUseNowPlaying by preference(true)
     var lastFmActivityEnabled by preference(true)
     var lastFmDelayPercent by preference(0.5f)
@@ -918,7 +918,7 @@ class Settings(
     var pendingScrobblesJson by preference("[]")
     var corruptPendingScrobblesJson by preference("")
     var systemInDarkTheme by preference(false)
-    var listenTogetherEnabled by preference(ListenTogetherEnabledKey, !MulicFeatures.HIDE_BLOAT_FEATURES)
+    var listenTogetherEnabled by preference(ListenTogetherEnabledKey, true)
     var listenTogetherDesktopSession by preference("")
     var listenTogetherUsername by preference("")
     var listenTogetherServerUrl by preference(DEFAULT_LISTEN_TOGETHER_SERVER_URL)
@@ -1579,7 +1579,7 @@ class Settings(
         legacyKey: String? = null,
     ): Boolean =
         savedHomeSectionVisibility(sectionKey, legacyTitle, legacyKey)
-            ?: (!showOnlySelectedHomeSections && !MulicFeatures.isHomeSectionHiddenByDefault(sectionKey))
+            ?: !showOnlySelectedHomeSections
 
     // Speed Dial draws from other sections. Only an explicit hide should exclude their items.
     internal fun canRecommendFromHomeSection(

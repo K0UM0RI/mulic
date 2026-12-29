@@ -699,9 +699,7 @@ fun MetrolistApp(
             }
         }
 
-        if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
-            SupportPrompt()
-        }
+        // SupportPrompt() omitted in Mulic
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(
@@ -748,17 +746,14 @@ fun MetrolistApp(
             mutableStateOf(AndroidListenTogetherManager.currentManager)
         }
         LaunchedEffect(playerConnection, currentRoute) {
-            if (!MulicFeatures.HIDE_BLOAT_FEATURES &&
-                (
-                    listenTogetherManager != null || Settings.shared.listenTogetherDesktopSession.isNotBlank() ||
-                        currentRoute in
-                        setOf(
-                            Screen.ListenTogether,
-                            Screen.ListenTogetherSettings,
-                            Screen.ListenTogetherServer,
-                            Screen.ListenTogetherBlockedUsers,
-                            Screen.ListenTogetherLogs,
-                        )
+            if (listenTogetherManager != null || Settings.shared.listenTogetherDesktopSession.isNotBlank() ||
+                currentRoute in
+                setOf(
+                    Screen.ListenTogether,
+                    Screen.ListenTogetherSettings,
+                    Screen.ListenTogetherServer,
+                    Screen.ListenTogetherBlockedUsers,
+                    Screen.ListenTogetherLogs,
                 )
             ) {
                 listenTogetherManager = AndroidListenTogetherManager.initialize(context, playerConnection)
@@ -1497,7 +1492,7 @@ fun MetrolistApp(
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
                                 containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-                                onSearchLongClick = { if (!MulicFeatures.HIDE_BLOAT_FEATURES) navigator.openRecognition() },
+                                onSearchLongClick = { navigator.openRecognition() },
                                 floatingNavigation = useFloatingNavBar,
                                 onFloatingNavigationOccupiedHeightChanged = {
                                     floatingNavBarHeight = it
@@ -1724,8 +1719,7 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    if (!MulicFeatures.HIDE_BLOAT_FEATURES &&
-                                                        Settings.shared.listenTogetherEnabled &&
+                                                    if (Settings.shared.listenTogetherEnabled &&
                                                         Screen.ListenTogether !in railScreens
                                                     ) {
                                                         TopBarIconButton(

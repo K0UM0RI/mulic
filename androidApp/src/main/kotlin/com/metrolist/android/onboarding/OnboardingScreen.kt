@@ -56,7 +56,6 @@ import com.metrolist.shared.generated.resources.settings_localization
 import com.metrolist.shared.generated.resources.settings_playback
 import com.metrolist.shared.generated.resources.side_menu_welcome
 import com.metrolist.shared.generated.resources.yes
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
@@ -90,13 +89,9 @@ internal fun OnboardingScreen(
                 if (hasLegacyInstallation && !libraryStartedFresh) add(OnboardingPage.MIGRATION)
                 if (hasLegacyInstallation && !libraryStartedFresh) add(OnboardingPage.MIGRATION_COMPLETE)
                 if (isAndroidCrashReportingAvailable()) add(OnboardingPage.CRASH_REPORTS)
-                if (!MulicFeatures.HIDE_BLOAT_FEATURES || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    add(OnboardingPage.NOTIFICATIONS)
-                }
-                if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
-                    add(OnboardingPage.LANGUAGE_LYRICS)
-                    add(OnboardingPage.PLAYBACK)
-                }
+                add(OnboardingPage.NOTIFICATIONS)
+                add(OnboardingPage.LANGUAGE_LYRICS)
+                add(OnboardingPage.PLAYBACK)
                 add(OnboardingPage.FINISH)
             }
         }
@@ -148,10 +143,7 @@ internal fun OnboardingScreen(
                     currentPageName =
                         when {
                             isAndroidCrashReportingAvailable() -> OnboardingPage.CRASH_REPORTS.name
-                            !MulicFeatures.HIDE_BLOAT_FEATURES || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                                OnboardingPage.NOTIFICATIONS.name
-                            }
-                            else -> OnboardingPage.FINISH.name
+                            else -> OnboardingPage.NOTIFICATIONS.name
                         }
                 } else {
                     nextPage()
@@ -370,12 +362,7 @@ internal fun OnboardingScreen(
                         SharedSettingsHost(
                             platform = SettingsPlatform.ANDROID,
                             onClose = {},
-                            availablePages =
-                                if (MulicFeatures.HIDE_BLOAT_FEATURES) {
-                                    emptySet()
-                                } else {
-                                    setOf(SettingsPageId.LYRICS_AI_TRANSLATION, SettingsPageId.LYRICS_ROMANIZATION)
-                                },
+                            availablePages = setOf(SettingsPageId.LYRICS_AI_TRANSLATION, SettingsPageId.LYRICS_ROMANIZATION),
                             hostChoices = mapOf(SettingsHostChoice.APP_LANGUAGE to languages),
                             onHostChoiceSelected = { _, selected ->
                                 Settings.shared.appLanguage = selected

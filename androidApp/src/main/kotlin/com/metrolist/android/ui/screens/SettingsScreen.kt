@@ -362,10 +362,8 @@ fun SettingsScreen(
                 add(SettingsPageId.PLAYER_ARTWORK)
                 add(SettingsPageId.MINI_PLAYER_STYLE)
                 add(SettingsPageId.LYRICS_SOURCES)
-                if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
-                    add(SettingsPageId.LYRICS_AI_TRANSLATION)
-                    add(SettingsPageId.LYRICS_ROMANIZATION)
-                }
+                add(SettingsPageId.LYRICS_AI_TRANSLATION)
+                add(SettingsPageId.LYRICS_ROMANIZATION)
                 add(SettingsPageId.HIDDEN_HOME_ITEMS)
                 add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             }
@@ -478,9 +476,7 @@ fun SettingsScreen(
                             if (!MulicFeatures.ENGLISH_ONLY_UI) {
                                 put(SettingsHostChoice.APP_LANGUAGE, contentLanguageChoices)
                             }
-                            if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
-                                put(SettingsHostChoice.LYRICS_TARGET_LANGUAGE, lyricsTargetLanguageChoices)
-                            }
+                            put(SettingsHostChoice.LYRICS_TARGET_LANGUAGE, lyricsTargetLanguageChoices)
                             if (!MulicFeatures.MINIMAL_SETTINGS) {
                                 put(SettingsHostChoice.APP_ICON, appIconChoices)
                             }

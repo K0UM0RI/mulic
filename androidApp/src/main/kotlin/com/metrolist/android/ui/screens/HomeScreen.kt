@@ -84,7 +84,6 @@ import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
@@ -488,18 +487,16 @@ private fun HomeFloatingActions(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (!MulicFeatures.HIDE_BLOAT_FEATURES) {
-                SmallFloatingActionButton(
-                    onClick = onRecognizeMusic,
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.AudioCapture,
-                        contentDescription = stringResource(Res.string.recognize_music),
-                    )
-                }
+            SmallFloatingActionButton(
+                onClick = onRecognizeMusic,
+                shape = RoundedCornerShape(8.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.AudioCapture,
+                    contentDescription = stringResource(Res.string.recognize_music),
+                )
             }
             FloatingActionButton(
                 onClick = onShuffle,

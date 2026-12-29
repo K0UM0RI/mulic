@@ -19,10 +19,11 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 ## Roadmap
 
 1. **Phase 1 (Done):** Custom identity, isolated `MulicConfig` / `MulicFeatures` scaffold, updater pointed at `K0UM0RI/mulic`, free `ubuntu-latest` signed GitHub Actions release workflow.
-2. **Phase 2 (Done):** Spotify-style layout defaults (keeping Metrolist's M3 theme for easy merges), 1-tap Offline Mode toggle, Spotify-style Library filter order, bloat hidden via `MulicFeatures` flags, 1-tap sleep timer presets with fade-out enabled by default.
+2. **Phase 2 (Done):** Spotify-style layout defaults (keeping Metrolist's M3 theme for easy merges), 1-tap Offline Mode toggle, Spotify-style Library filter order, full Metrolist feature set kept intact, 1-tap sleep timer presets with fade-out enabled by default.
 3. **Phase 3 (Done):** Unbiased Fisher-Yates `TrueShuffleEngine`, anti-repeat start/reshuffle, strict offline playable filtering, and instant offline big-playlist loading with unit tests.
 4. **Phase 4 (Done):** Offline YouTube watch-history queuing enabled by default + `MulicOfflineHistoryBridge` and `WorkManager` background replay worker (`MulicOfflineHistorySyncWorker`) feeding offline listens back into YTM Recap & suggestions.
 5. **Phase 5 (Done):** Custom listening stats synced to Google Drive's hidden `appDataFolder` (`drive.appdata`, native Android Google Account Picker via `play-services-auth`, zero embedded secrets, rolling snapshots, conflict-free merge + unit tests).
+6. **Performance & Battery (Done):** Audio offload background polling backoff (`PlaybackPollingPolicy` / `ExoPlaybackPlayer`), lifecycle-aware root collectors and update checks (`MetrolistApp`), installed-widget IPC short-circuit (`InstalledWidgetCache`), conditional offline history periodic sync (`MulicOfflineHistorySyncWorker`), and battery/storage WorkManager constraints (`AutomaticBackupWorker` / `MulicDriveStatsSyncWorker`).
 
 ## Automated Update & Release Pipeline
 
