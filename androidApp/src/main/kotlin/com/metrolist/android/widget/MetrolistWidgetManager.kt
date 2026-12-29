@@ -27,6 +27,8 @@ import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.toBitmap
 import com.metrolist.android.R
+import com.metrolist.android.mulic.widget.MULIC_WIDGET_ARTWORK_PX
+import com.metrolist.android.mulic.widget.MulicWidgetRenderer
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.theme.extractThemeColor
 import kotlinx.coroutines.CancellationException
@@ -93,6 +95,7 @@ class MetrolistWidgetManager(
     private val imageLoader: ImageLoader,
 ) {
     private val updateMutex = Mutex()
+    private val mulicWidgets = MulicWidgetRenderer(context) { loadAlbumArt(it, MULIC_WIDGET_ARTWORK_PX) }
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
     private var cachedCookie12Art: Bitmap? = null
@@ -133,7 +136,8 @@ class MetrolistWidgetManager(
         val expectedGeneration = InstalledWidgetCache.generation
         val manager = getAppWidgetManager() ?: return false
         val hasPlayback =
-            manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)).isNotEmpty() ||
+            mulicWidgets.hasInstalled(manager) ||
+                manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java)).isNotEmpty()
@@ -242,6 +246,7 @@ class MetrolistWidgetManager(
             val (title, artist, artworkUri, _, isLiked, duration, currentPosition) = lastWidgetState
             val controls = lastControls
             val appWidgetManager = getAppWidgetManager() ?: return@withContext
+            mulicWidgets.update(appWidgetManager, lastWidgetState, controls)
             val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
             val expressiveWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java))
             val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
@@ -338,6 +343,14 @@ class MetrolistWidgetManager(
             publishedPlayback = null
             withContext(Dispatchers.IO) {
                 updateMusicWidgets(appWidgetIds, idleWidgetState())
+            }
+        }
+
+    suspend fun updateIdleMulicWidgets() =
+        updateMutex.withLock {
+            if (MusicService.isRunning) return@withLock
+            withContext(Dispatchers.IO) {
+                getAppWidgetManager()?.let { mulicWidgets.update(it, idleWidgetState(), WidgetControls()) }
             }
         }
 
