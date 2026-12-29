@@ -13,7 +13,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.logo
-import com.metrolist.shared.ui.screens.AboutScreen
+import com.metrolist.shared.mulic.MulicAboutScreen
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -22,7 +22,7 @@ fun DesktopAboutScreen(
     colorScheme: ColorScheme,
     onDevtoolsUnlocked: () -> Unit = {},
 ) {
-    AboutScreen(
+    MulicAboutScreen(
         logo = painterResource(Res.drawable.logo),
         appName = stringResource(Res.string.app_name),
         colorScheme = colorScheme,

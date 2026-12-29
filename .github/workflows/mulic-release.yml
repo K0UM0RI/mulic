@@ -1,4 +1,4 @@
-name: Mulic Android Release
+name: Mulic Release (Android + Windows)
 
 on:
   push:
@@ -20,6 +20,11 @@ on:
         required: false
         default: ''
         type: string
+      build_windows:
+        description: Build Windows x64 portable desktop package (Mulic-Desktop-Windows.zip)
+        required: false
+        default: true
+        type: boolean
       publish_release:
         description: Publish a GitHub Release with Mulic.apk (requires signing secrets)
         required: false
@@ -49,16 +54,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-android:
-    name: Build Mulic Android APK
+  resolve-version:
+    name: Resolve version
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      declared: ${{ steps.version.outputs.declared }}
+      needs_bump: ${{ steps.version.outputs.needs_bump }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
-          submodules: recursive
+          sparse-checkout: gradle.properties
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Resolve version
@@ -101,9 +110,6 @@ jobs:
             echo "Invalid appVersion: $version" >&2
             exit 1
           }
-          if [[ "$version" != "$declared" ]]; then
-            echo "ORG_GRADLE_PROJECT_appVersion=$version" >> "$GITHUB_ENV"
-          fi
           needs_bump="false"
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$REF_TYPE" == "branch" && "$INPUT_PUBLISH" == "true" && "$INPUT_COMMIT_VERSION" == "true" && "$version" != "$declared" ]]; then
             needs_bump="true"
@@ -111,6 +117,29 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "declared=$declared" >> "$GITHUB_OUTPUT"
           echo "needs_bump=$needs_bump" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    name: Build Mulic Android APK
+    needs: resolve-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      signing_available: ${{ steps.signing.outputs.signing_available }}
+      apk_sha256: ${{ steps.apk.outputs.sha256 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Apply resolved appVersion override
+        if: needs.resolve-version.outputs.version != needs.resolve-version.outputs.declared
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: echo "ORG_GRADLE_PROJECT_appVersion=$APP_VERSION" >> "$GITHUB_ENV"
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
@@ -150,7 +179,7 @@ jobs:
         id: apk
         shell: bash
         env:
-          APP_VERSION: ${{ steps.version.outputs.version }}
+          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
           SIGNING_AVAILABLE: ${{ steps.signing.outputs.signing_available }}
           KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -220,18 +249,201 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mulic-android-${{ steps.version.outputs.version }}
+          name: mulic-android-${{ needs.resolve-version.outputs.version }}
           path: dist/*
           if-no-files-found: error
           retention-days: 14
 
+  build-windows:
+    name: Build Mulic Windows Desktop ZIP
+    needs: resolve-version
+    if: inputs.build_windows != false
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PACKAGE_ZIP: dist/Mulic-Desktop-Windows.zip
+    outputs:
+      windows_sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Apply resolved appVersion override
+        if: needs.resolve-version.outputs.version != needs.resolve-version.outputs.declared
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: echo "ORG_GRADLE_PROJECT_appVersion=$APP_VERSION" >> "$GITHUB_ENV"
+
+      - name: Prepare desktop FFmpeg
+        uses: ./.github/actions/desktop-ffmpeg
+        with:
+          platform: windows-x86_64
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-scope: mulic-desktop-windows
+          persist-configuration-cache: 'false'
+
+      - name: Generate installer icons
+        uses: ./.github/actions/generate-icons
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: metro-wv2-helper/global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('metro-wv2-helper/global.json', 'metro-wv2-helper/**/*.csproj') }}
+
+      - name: Build Windows login helper
+        shell: pwsh
+        working-directory: metro-wv2-helper
+        run: |
+          $output = "../desktopApp/src/desktopMain/resources/windows"
+          dotnet publish "metro-wv2-helper.csproj" --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=true
+          if ($LASTEXITCODE -ne 0) { throw "Windows login helper build failed with exit code $LASTEXITCODE" }
+          $helper = Join-Path $output "metro-wv2-helper.exe"
+          if (-not (Test-Path $helper -PathType Leaf)) { throw "Windows login helper was not produced at $helper" }
+
+      - name: Build Windows portable package
+        shell: bash
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+        run: |
+          set -euo pipefail
+          rm -f "$PACKAGE_ZIP"
+          ./gradlew :desktopApp:assembleWindowsRelease \
+            -Pmetrolist.debug=false \
+            -Pmetrolist.verifyPackaging=true \
+            -Pmetrolist.desktop.arch=x86_64 \
+            --no-daemon \
+            --no-configuration-cache
+
+      - name: Verify and checksum Windows portable package
+        id: package
+        shell: pwsh
+        run: |
+          $archive = $env:PACKAGE_ZIP
+          if (-not (Test-Path $archive)) { throw "Missing $archive" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $archive))
+          try {
+            $manifest = $zip.Entries | Where-Object FullName -eq "install-manifest.json"
+            $launcher = $zip.Entries | Where-Object FullName -eq "Mulic.exe"
+            $helper = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metro-wv2-helper\.exe$' })
+            $helperChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metro-wv2-helper\.exe\.sha256$' })
+            if ($null -eq $manifest) { throw "Portable ZIP is missing install-manifest.json" }
+            if ($null -eq $launcher) { throw "Portable ZIP is missing Mulic.exe" }
+            if ($helper.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper, found $($helper.Count)" }
+            if ($helperChecksum.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper checksum, found $($helperChecksum.Count)" }
+            $jvm = $zip.Entries | Where-Object { $_.FullName -match '(^|/)runtime/bin/server/jvm\.dll$' }
+            if ($null -eq $jvm) { throw "Portable ZIP is missing the Java runtime" }
+            foreach ($entry in @($launcher, $jvm, $helper[0])) {
+              $stream = $entry.Open()
+              try {
+                $bytes = New-Object byte[] 4096
+                $null = $stream.Read($bytes, 0, $bytes.Length)
+                $offset = [BitConverter]::ToInt32($bytes, 0x3C)
+                $machine = [BitConverter]::ToUInt16($bytes, $offset + 4).ToString("X4")
+              } finally {
+                $stream.Dispose()
+              }
+              if ($machine -ne '8664') { throw "$($entry.FullName) targets machine $machine, expected 8664" }
+            }
+            $reader = New-Object IO.StreamReader($manifest.Open())
+            try { $architecture = ($reader.ReadToEnd() | ConvertFrom-Json).architecture } finally { $reader.Dispose() }
+            if ($architecture -ne 'x86_64') { throw "install-manifest.json names $architecture, expected x86_64" }
+          } finally {
+            $zip.Dispose()
+          }
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "SHA256 ($archive): $hash"
+
+      - name: Smoke test Windows portable package
+        id: smoke
+        timeout-minutes: 3
+        shell: pwsh
+        run: python scripts/desktop_smoke.py "$env:PACKAGE_ZIP" --output "$env:RUNNER_TEMP/desktop-smoke"
+
+      - name: Upload Windows launch evidence
+        if: always() && steps.smoke.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mulic-windows-smoke-${{ needs.resolve-version.outputs.version }}
+          path: ${{ runner.temp }}/desktop-smoke
+          if-no-files-found: error
+          retention-days: 4
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mulic-windows-${{ needs.resolve-version.outputs.version }}
+          path: ${{ env.PACKAGE_ZIP }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [resolve-version, build-android, build-windows]
+    if: >-
+      always() &&
+      needs.build-android.result == 'success' &&
+      (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download Android artifact
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
+        with:
+          name: mulic-android-${{ needs.resolve-version.outputs.version }}
+          path: dist
+
+      - name: Download Windows artifact
+        if: needs.build-windows.result == 'success'
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
+        with:
+          name: mulic-windows-${{ needs.resolve-version.outputs.version }}
+          path: dist
+
+      - name: Generate combined checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=()
+          [[ -f dist/Mulic.apk ]] && files+=("Mulic.apk")
+          [[ -f dist/Mulic-Desktop-Windows.zip ]] && files+=("Mulic-Desktop-Windows.zip")
+          (cd dist && sha256sum "${files[@]}" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
       - name: Commit version bump, docs, and tag
-        if: steps.version.outputs.needs_bump == 'true' && steps.signing.outputs.signing_available == 'true'
+        if: needs.resolve-version.outputs.needs_bump == 'true' && needs.build-android.outputs.signing_available == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          OLD_VERSION: ${{ steps.version.outputs.declared }}
-          NEW_VERSION: ${{ steps.version.outputs.version }}
+          OLD_VERSION: ${{ needs.resolve-version.outputs.declared }}
+          NEW_VERSION: ${{ needs.resolve-version.outputs.version }}
           TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -286,13 +498,13 @@ jobs:
           git -c "http.https://github.com/.extraheader=$AUTH_HEADER" push origin "$TARGET_BRANCH" "refs/tags/v$NEW_VERSION"
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          APP_VERSION: ${{ steps.version.outputs.version }}
-          SIGNING_AVAILABLE: ${{ steps.signing.outputs.signing_available }}
-          APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          SIGNING_AVAILABLE: ${{ needs.build-android.outputs.signing_available }}
+          APK_SHA256: ${{ needs.build-android.outputs.apk_sha256 }}
+          WINDOWS_SHA256: ${{ needs.build-windows.outputs.windows_sha256 }}
           PRERELEASE: ${{ inputs.prerelease }}
           CUSTOM_NOTES: ${{ inputs.release_notes }}
         run: |
@@ -322,7 +534,7 @@ jobs:
                 echo ""
                 echo "$changelog"
               else
-                echo "Android release build of Mulic (\`com.koumori.mulic\`)."
+                echo "Release build of Mulic (\`com.koumori.mulic\`)."
               fi
             fi
             echo ""
@@ -331,11 +543,19 @@ jobs:
             echo "| File | SHA-256 |"
             echo "| :--- | :--- |"
             echo "| \`Mulic.apk\` | \`$APK_SHA256\` |"
+            if [[ -f dist/Mulic-Desktop-Windows.zip ]]; then
+              echo "| \`Mulic-Desktop-Windows.zip\` | \`$WINDOWS_SHA256\` |"
+            fi
           } > "$notes_file"
 
           channel_flag="--latest"
           if [[ "$PRERELEASE" == "true" ]]; then
             channel_flag="--prerelease"
+          fi
+
+          assets=(dist/Mulic.apk dist/SHA256SUMS.txt)
+          if [[ -f dist/Mulic-Desktop-Windows.zip ]]; then
+            assets+=(dist/Mulic-Desktop-Windows.zip)
           fi
 
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -344,11 +564,11 @@ jobs:
               --title "$title" \
               --notes-file "$notes_file" \
               "$channel_flag"
-            gh release upload "$tag" dist/Mulic.apk dist/SHA256SUMS.txt \
+            gh release upload "$tag" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
           else
-            gh release create "$tag" dist/Mulic.apk dist/SHA256SUMS.txt \
+            gh release create "$tag" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$title" \
               --notes-file "$notes_file" \
