@@ -3625,6 +3625,10 @@
     <string name="mulic_mini_widget">Mini player</string>
     <!-- Translators: Supporting text beneath the mini player widget in the Android home-screen widget picker. -->
     <string name="mulic_mini_widget_description">One-row player that works at any width</string>
+    <!-- Translators: Label for the song cover widget in the Android home-screen widget picker. -->
+    <string name="mulic_cover_widget">Song cover</string>
+    <!-- Translators: Supporting text beneath the song cover widget in the Android home-screen widget picker. -->
+    <string name="mulic_cover_widget_description">Tap the song cover to play or pause</string>
     <!-- Translators: Label for the expressive pill-and-controls widget in the Android home-screen widget picker. -->
     <string name="widget_expressive_player">Expressive player</string>
     <!-- Translators: Supporting text beneath the expressive pill-and-controls widget in the Android home-screen widget picker. -->

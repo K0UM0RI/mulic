@@ -34,6 +34,7 @@ internal enum class MulicWidget(
     val render: (Context, Int, Int, MulicWidgetFrame) -> RemoteViews,
 ) {
     MINI(MulicMiniWidgetReceiver::class.java, ::renderMiniWidget),
+    COVER(MulicCoverWidgetReceiver::class.java, ::renderCoverWidget),
     ;
 
     fun ids(
