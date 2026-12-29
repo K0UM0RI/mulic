@@ -1,6 +1,7 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.canonicalAppLanguageTag
 import com.metrolist.shared.utils.SystemLocale
 import com.metrolist.shared.utils.desktopSystemLocale
@@ -32,6 +33,10 @@ object DesktopLocaleManager {
 
     fun apply(value: String?) {
         SystemLocale.current = systemLocale
+        if (MulicFeatures.ENGLISH_ONLY_UI) {
+            Locale.setDefault(Locale.ENGLISH)
+            return
+        }
         val selectedTag = selectionTag(value)
         Locale.setDefault(if (selectedTag == SYSTEM) systemLocale else Locale.forLanguageTag(selectedTag))
     }

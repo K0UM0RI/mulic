@@ -5,6 +5,7 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.backup.AutoBackupFrequency
 import com.metrolist.shared.backup.defaultBackupFilename
 import com.metrolist.shared.backup.isAutoBackupDue
+import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +57,7 @@ object DesktopAutomaticBackupScheduler {
                     val now = System.currentTimeMillis()
                     if (isAutoBackupDue(settings.autoBackupLastSuccessEpochMillis, now, frequency)) {
                         val directory = File(XdgUtils.getXdgDataHome(), "metrolist/automatic-backups")
-                        val destination = File(directory, "${defaultBackupFilename(BACKUP_FILENAME_PREFIX)}.zip")
+                        val destination = File(directory, "${defaultBackupFilename(MulicConfig.BACKUP_FILENAME_PREFIX)}.zip")
                         val result =
                             withContext(Dispatchers.IO + NonCancellable) {
                                 DesktopBackupRestoreManager.backup(destination).onSuccess {
@@ -112,7 +113,6 @@ object DesktopAutomaticBackupScheduler {
                 .forEach { check(it.delete()) { "Could not remove expired automatic backup" } }
         }
 
-    private const val BACKUP_FILENAME_PREFIX = "metrolist-backup"
     private const val FAILURE_RETRY_MILLIS = 5 * 60 * 1_000L
     private const val MAX_RETAINED_BACKUPS = 10
 }
