@@ -479,7 +479,7 @@ fun PlaylistScreen(
         latestPlaylistPlayback.value = request
         val generation = PlayerState.reserveExplicitPlaybackGeneration()
         val navigationChange = navigator.state.containers.change
-        PlaylistAlbumState.withCompletePlaylist { all ->
+        PlaylistAlbumState.withCompletePlaylist(allowPartialWhenOffline = true) { all ->
             playbackScope.launch {
                 val values = playbackValues ?: SongMetadataState.playbackValuesSnapshot(sortMode)
                 if (

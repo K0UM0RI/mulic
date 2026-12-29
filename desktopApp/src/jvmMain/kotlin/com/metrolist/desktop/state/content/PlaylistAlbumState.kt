@@ -209,6 +209,17 @@ object PlaylistAlbumState {
                 ) {
                     return
                 }
+                if (!forceRefresh && !PlaybackNetworkStateStore.current.connected && songItems.isNotEmpty()) {
+                    val offlinePage = withContext(Dispatchers.IO) { repository().offlinePlaylistPage(headerItem, songItems) }
+                    if (selectedPlaylistId == id) {
+                        playlistHasMore = !hasCompleteStoredPlaylist(localPlaylist.playlist, songItems)
+                        playlistDurationComplete = false
+                        playlistTrackCount = offlinePage.songs.size
+                        unfilteredPlaylistData = offlinePage.sections
+                        playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                    }
+                    return
+                }
             }
 
             if (localPlaylist == null) {
@@ -325,10 +336,21 @@ object PlaylistAlbumState {
         }
     }
 
-    fun withCompletePlaylist(action: (List<SongItem>) -> Unit) {
+    fun withCompletePlaylist(
+        allowPartialWhenOffline: Boolean = false,
+        action: (List<SongItem>) -> Unit,
+    ) {
         val id = selectedPlaylistId ?: return
         AppState.scope.launch {
-            val complete = awaitCompletePlaylist(playlistLoadJob) { playlistHasMore }
+            val complete =
+                if (allowPartialWhenOffline && !PlaybackNetworkStateStore.current.connected) {
+                    if (playlistData.playlistSongs().isEmpty()) {
+                        playlistLoadJob?.join()
+                    }
+                    playlistData.playlistSongs().isNotEmpty() || !playlistHasMore
+                } else {
+                    awaitCompletePlaylist(playlistLoadJob) { playlistHasMore }
+                }
             if (selectedPlaylistId == id && complete) {
                 action(playlistData.playlistSongs())
             }
