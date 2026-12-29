@@ -403,7 +403,7 @@ class MetrolistWidgetManager(
         updateMutex.withLock {
             if (MusicService.isRunning) return@withLock
             withContext(Dispatchers.IO) {
-                getAppWidgetManager()?.let { mulicWidgets.update(it, idleWidgetState(), WidgetControls()) }
+                getAppWidgetManager()?.let { mulicWidgets.update(it, restoredOrIdleWidgetState(), WidgetControls()) }
             }
         }
 
