@@ -129,6 +129,37 @@ internal fun RemoteViews.bindNext(
     controls: WidgetControls,
 ) = bindAction(context, button, icon, R.string.next, controls.canNext, MusicWidgetReceiver.ACTION_NEXT, 32)
 
+internal fun RemoteViews.bindShuffle(
+    context: Context,
+    button: Int,
+    icon: Int,
+    controls: WidgetControls,
+) {
+    val active = controls.isShuffleEnabled
+    setInt(icon, "setColorFilter", context.getColor(if (active) R.color.mulic_widget_accent else R.color.mulic_widget_text_muted))
+    bindAction(context, button, icon, R.string.shuffle, controls.canShuffle, MusicWidgetReceiver.ACTION_SHUFFLE, 33)
+}
+
+internal fun RemoteViews.bindLike(
+    context: Context,
+    button: Int,
+    icon: Int,
+    controls: WidgetControls,
+    isLiked: Boolean,
+) {
+    setImageViewResource(icon, if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav)
+    setInt(icon, "setColorFilter", context.getColor(if (isLiked) R.color.mulic_widget_accent else R.color.mulic_widget_text_muted))
+    bindAction(
+        context,
+        button,
+        icon,
+        if (isLiked) R.string.unlike else R.string.action_like,
+        controls.canLike,
+        MusicWidgetReceiver.ACTION_LIKE,
+        34,
+    )
+}
+
 private fun RemoteViews.bindAction(
     context: Context,
     button: Int,

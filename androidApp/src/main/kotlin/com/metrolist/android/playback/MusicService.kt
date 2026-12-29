@@ -3357,6 +3357,14 @@ class MusicService :
                 MusicWidgetReceiver.ACTION_PREVIOUS -> {
                     media3Player?.seekToPrevious()
                 }
+
+                MusicWidgetReceiver.ACTION_SHUFFLE -> {
+                    player.toggleShuffle()
+                }
+
+                MusicWidgetReceiver.ACTION_REPEAT -> {
+                    media3Player?.repeatMode = (_repeatMode.value + 1) % 3
+                }
             }
         }
     }
@@ -3388,7 +3396,7 @@ class MusicService :
                 player.isPlaying,
                 player.duration,
                 SongMetadataState.revision,
-                snapshotFlow { Settings.shared.artistNameAliasesJson to Settings.shared.podcastSeekOnSkip },
+                snapshotFlow { Triple(Settings.shared.artistNameAliasesJson, Settings.shared.podcastSeekOnSkip, Settings.shared.squigglyShapes) },
             ) { songState, _, _, _, _ -> songState }
                 .collectLatest { (song, liked, requested) -> updateWidgetsSnapshot(song, liked, requested) }
         }
@@ -3456,6 +3464,10 @@ class MusicService :
                                 ),
                         ),
                     canLike = currentSong != null,
+                    canShuffle = currentSong != null && !AndroidListenTogetherManager.isGuestPlaybackLocked,
+                    canRepeat = !AndroidListenTogetherManager.isGuestPlaybackLocked,
+                    isShuffleEnabled = player.isShuffleEnabled,
+                    repeatMode = _repeatMode.value,
                     playbackRequested = playbackRequested,
                 ),
         )

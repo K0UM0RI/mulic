@@ -21,6 +21,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
+import androidx.media3.common.Player
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -31,6 +32,7 @@ import com.metrolist.android.mulic.widget.MULIC_WIDGET_ARTWORK_PX
 import com.metrolist.android.mulic.widget.MulicWidgetRenderer
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.theme.extractThemeColor
+import com.metrolist.shared.mulic.squigglyShapesEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,8 +105,35 @@ class MetrolistWidgetManager(
     private var cachedPillArt: Bitmap? = null
     private var cachedWideCardArt: Bitmap? = null
     private var cachedArtworkSeed: Color? = null
-    private val cookie12DefaultIcon by lazy { getCookieBitmap(appIconBitmap()) }
-    private val cookie9DefaultIcon by lazy { getCookie9Bitmap(appIconBitmap()) }
+    private var cachedSquigglyShapes: Boolean? = null
+    private val defaultAppIcon by lazy { appIconBitmap() }
+    private var cookie12DefaultIconSquiggly: Bitmap? = null
+    private var cookie12DefaultIconPlain: Bitmap? = null
+    private var cookie9DefaultIconSquiggly: Bitmap? = null
+    private var cookie9DefaultIconPlain: Bitmap? = null
+
+    private fun cookie12DefaultIcon(): Bitmap =
+        if (squigglyShapesEnabled) {
+            cookie12DefaultIconSquiggly ?: getCookieBitmap(defaultAppIcon).also { cookie12DefaultIconSquiggly = it }
+        } else {
+            cookie12DefaultIconPlain ?: getCircleBitmap(defaultAppIcon).also { cookie12DefaultIconPlain = it }
+        }
+
+    private fun cookie9DefaultIcon(): Bitmap =
+        if (squigglyShapesEnabled) {
+            cookie9DefaultIconSquiggly ?: getCookie9Bitmap(defaultAppIcon).also { cookie9DefaultIconSquiggly = it }
+        } else {
+            cookie9DefaultIconPlain ?: getRoundedCornerBitmap(defaultAppIcon).also { cookie9DefaultIconPlain = it }
+        }
+
+    private fun ensureShapeCacheValid() {
+        val enabled = squigglyShapesEnabled
+        if (cachedSquigglyShapes != enabled) {
+            cachedCookie12Art = null
+            cachedCookie9Art = null
+            cachedSquigglyShapes = enabled
+        }
+    }
 
     private val progressDemand = MutableStateFlow(false)
     internal val hasProgressWidgets = progressDemand.asStateFlow()
@@ -526,7 +555,7 @@ class MetrolistWidgetManager(
                     }
                 }
             bindMusicControls(views, policy.layout, controls, isLiked)
-            bindMusicColors(views, policy.layout, controls.playbackRequested, isLiked, schemes)
+            bindMusicColors(views, policy.layout, controls, isLiked, schemes)
             applyResponsiveInsetPadding(views, policy.layout, width, height)
             return views
         }
@@ -557,7 +586,7 @@ class MetrolistWidgetManager(
             applyResponsiveInsetPadding(views, MusicWidgetLayout.CONTROLS, width, height)
         }
         bindMusicControls(views, MusicWidgetLayout.CONTROLS, controls, isLiked = false)
-        bindMusicColors(views, MusicWidgetLayout.CONTROLS, controls.playbackRequested, isLiked = false, schemes = schemes)
+        bindMusicColors(views, MusicWidgetLayout.CONTROLS, controls, isLiked = false, schemes = schemes)
         return views
     }
 
@@ -652,7 +681,14 @@ class MetrolistWidgetManager(
                 MusicWidgetReceiver.ACTION_LIKE,
                 4,
             )
-            views.setTextViewText(R.id.widget_play_pause_label, context.getString(label))
+            bind(R.id.widget_shuffle_container, R.string.shuffle, controls.canShuffle, MusicWidgetReceiver.ACTION_SHUFFLE, 10)
+            bind(R.id.widget_repeat_container, R.string.repeat, controls.canRepeat, MusicWidgetReceiver.ACTION_REPEAT, 11)
+            views.setImageViewResource(
+                R.id.widget_repeat,
+                if (controls.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_widget_repeat_one else R.drawable.ic_widget_repeat,
+            )
+            views.setInt(R.id.widget_shuffle, "setImageAlpha", if (controls.canShuffle) 255 else 97)
+            views.setInt(R.id.widget_repeat, "setImageAlpha", if (controls.canRepeat) 255 else 97)
             views.setImageViewResource(
                 R.id.widget_play_background,
                 if (playbackRequested) R.drawable.widget_play_pill_selected_bg else R.drawable.widget_play_pill_bg,
@@ -694,10 +730,11 @@ class MetrolistWidgetManager(
     private fun bindMusicColors(
         views: RemoteViews,
         layout: MusicWidgetLayout,
-        isPlaying: Boolean,
+        controls: WidgetControls,
         isLiked: Boolean,
         schemes: WidgetColorSchemes,
     ) {
+        val isPlaying = controls.playbackRequested
         views.setWidgetTint(context, R.id.widget_surface_background, schemes, ::widgetSurfaceRole)
 
         when (layout) {
@@ -762,7 +799,20 @@ class MetrolistWidgetManager(
                 views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
                 views.setWidgetTint(context, R.id.widget_play_background, schemes) { it.primary }
                 views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
-                views.setWidgetTextColor(context, R.id.widget_play_pause_label, schemes) { it.onPrimary }
+                val shuffleActive = controls.isShuffleEnabled
+                views.setWidgetTint(context, R.id.widget_shuffle_background, schemes) {
+                    if (shuffleActive) it.primaryContainer else it.secondaryContainer
+                }
+                views.setWidgetTint(context, R.id.widget_shuffle, schemes) {
+                    if (shuffleActive) it.onPrimaryContainer else it.onSurfaceVariant
+                }
+                val repeatActive = controls.repeatMode != Player.REPEAT_MODE_OFF
+                views.setWidgetTint(context, R.id.widget_repeat_background, schemes) {
+                    if (repeatActive) it.primaryContainer else it.secondaryContainer
+                }
+                views.setWidgetTint(context, R.id.widget_repeat, schemes) {
+                    if (repeatActive) it.onPrimaryContainer else it.onSurfaceVariant
+                }
                 views.setWidgetTint(context, R.id.widget_like_background, schemes) {
                     if (isLiked) it.tertiary else it.secondaryContainer
                 }
@@ -786,7 +836,7 @@ class MetrolistWidgetManager(
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
         views.setTextViewText(R.id.widget_song_title, title)
         views.setTextViewText(R.id.widget_artist_name, artist)
-        views.setImageViewBitmap(R.id.widget_album_art, getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon)
+        views.setImageViewBitmap(R.id.widget_album_art, getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon())
         if (duration > 0) {
             views.setViewVisibility(R.id.widget_progress_container, View.VISIBLE)
             views.setWidgetProgress(musicWidgetProgressIds, duration, currentPosition)
@@ -849,7 +899,7 @@ class MetrolistWidgetManager(
         views.setTextViewText(R.id.widget_wide_song_title, title)
         views.setTextViewText(R.id.widget_wide_artist_name, artist)
         views.setViewVisibility(R.id.widget_wide_artist_name, if (policy.showArtist) View.VISIBLE else View.GONE)
-        views.setImageViewBitmap(R.id.widget_wide_album_art, getCachedCookie12Art(albumArt) ?: cookie12DefaultIcon)
+        views.setImageViewBitmap(R.id.widget_wide_album_art, getCachedCookie12Art(albumArt) ?: cookie12DefaultIcon())
         if (duration > 0 && policy.showProgress) {
             views.setViewVisibility(R.id.widget_progress_container, View.VISIBLE)
             views.setWidgetProgress(musicWidgetProgressIds, duration, currentPosition)
@@ -871,7 +921,7 @@ class MetrolistWidgetManager(
         views.setTextViewText(R.id.widget_wide_song_title, title)
         views.setTextViewText(R.id.widget_wide_artist_name, artist)
         views.setViewVisibility(R.id.widget_wide_artist_name, if (policy.showArtist) View.VISIBLE else View.GONE)
-        views.setImageViewBitmap(R.id.widget_wide_album_art, getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon)
+        views.setImageViewBitmap(R.id.widget_wide_album_art, getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon())
         views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
         return views
     }
@@ -964,7 +1014,7 @@ class MetrolistWidgetManager(
         isLiked: Boolean,
         schemes: WidgetColorSchemes,
     ): RemoteViews {
-        val artwork = cookieAlbumArt ?: cookie12DefaultIcon
+        val artwork = cookieAlbumArt ?: cookie12DefaultIcon()
         return remoteViewsForSizes(options) { width, height ->
             createTurntableRemoteViews(artwork, controls, isLiked, schemes).apply {
                 val (horizontal, vertical) = turntableWidgetPadding(width, height)
@@ -983,7 +1033,7 @@ class MetrolistWidgetManager(
         schemes: WidgetColorSchemes,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_turntable)
-        views.setImageViewBitmap(R.id.widget_turntable_album_art, cookieAlbumArt ?: cookie12DefaultIcon)
+        views.setImageViewBitmap(R.id.widget_turntable_album_art, cookieAlbumArt ?: cookie12DefaultIcon())
         views.setImageViewBitmap(R.id.widget_turntable_play_bg, cookie12MaskBitmap())
         if (isLiked) {
             views.setImageViewBitmap(R.id.widget_turntable_like_bg, cookie9MaskBitmap())
@@ -1060,11 +1110,15 @@ class MetrolistWidgetManager(
         return albumArt
     }
 
-    private fun getCachedCookie12Art(albumArt: Bitmap?): Bitmap? =
-        cachedCookie12Art ?: albumArt?.let(::getCookieBitmap)?.also { cachedCookie12Art = it }
+    private fun getCachedCookie12Art(albumArt: Bitmap?): Bitmap? {
+        ensureShapeCacheValid()
+        return cachedCookie12Art ?: albumArt?.let(::getCookieBitmap)?.also { cachedCookie12Art = it }
+    }
 
-    private fun getCachedCookie9Art(albumArt: Bitmap?): Bitmap? =
-        cachedCookie9Art ?: albumArt?.let(::getCookie9Bitmap)?.also { cachedCookie9Art = it }
+    private fun getCachedCookie9Art(albumArt: Bitmap?): Bitmap? {
+        ensureShapeCacheValid()
+        return cachedCookie9Art ?: albumArt?.let(::getCookie9Bitmap)?.also { cachedCookie9Art = it }
+    }
 
     private fun getCachedPillArtwork(albumArt: Bitmap?): Bitmap? =
         cachedPillArt ?: albumArt?.let { getPillArtworkBitmap(it, addPlayScrim = true) }?.also { cachedPillArt = it }
