@@ -7,10 +7,12 @@ import android.graphics.Bitmap
 import android.widget.RemoteViews
 import com.metrolist.android.R
 import com.metrolist.android.widget.MusicWidgetReceiver
+import com.metrolist.android.widget.WidgetColorSchemes
 import com.metrolist.android.widget.WidgetControls
 import com.metrolist.android.widget.WidgetState
 import com.metrolist.android.widget.appWidgetSizes
 import com.metrolist.android.widget.hasExactAppWidgetSizes
+import com.metrolist.android.widget.resolveWidgetColorSchemes
 import com.metrolist.android.widget.sizedRemoteViews
 import com.metrolist.android.widget.widgetActionPendingIntent
 import timber.log.Timber
@@ -26,6 +28,7 @@ internal class MulicWidgetFrame(
     val state: WidgetState,
     val controls: WidgetControls,
     val artwork: Bitmap?,
+    val schemes: WidgetColorSchemes,
 )
 
 /** Every Mulic widget. Adding one here is enough for playback, theme and restore updates to reach it. */
@@ -47,6 +50,7 @@ internal enum class MulicWidget(
 internal class MulicWidgetRenderer(
     private val context: Context,
     private val loadArtwork: suspend (String) -> Bitmap?,
+    private val resolveSchemes: (Bitmap?) -> WidgetColorSchemes = { resolveWidgetColorSchemes(context, null) },
 ) {
     private var cachedArtwork: Pair<String, Bitmap>? = null
 
@@ -59,7 +63,8 @@ internal class MulicWidgetRenderer(
     ) {
         val installed = MulicWidget.entries.map { it to it.ids(context, manager) }.filter { (_, ids) -> ids.isNotEmpty() }
         if (installed.isEmpty()) return
-        val frame = MulicWidgetFrame(state, controls, artwork(state.artworkUri))
+        val art = artwork(state.artworkUri)
+        val frame = MulicWidgetFrame(state, controls, art, resolveSchemes(art))
         installed.forEach { (widget, ids) ->
             ids.forEach { id ->
                 try {
@@ -134,9 +139,12 @@ internal fun RemoteViews.bindShuffle(
     button: Int,
     icon: Int,
     controls: WidgetControls,
+    tintColors: Boolean = true,
 ) {
-    val active = controls.isShuffleEnabled
-    setInt(icon, "setColorFilter", context.getColor(if (active) R.color.mulic_widget_accent else R.color.mulic_widget_text_muted))
+    if (tintColors) {
+        val active = controls.isShuffleEnabled
+        setInt(icon, "setColorFilter", context.getColor(if (active) R.color.mulic_widget_accent else R.color.mulic_widget_text_muted))
+    }
     bindAction(context, button, icon, R.string.shuffle, controls.canShuffle, MusicWidgetReceiver.ACTION_SHUFFLE, 33)
 }
 
@@ -146,9 +154,12 @@ internal fun RemoteViews.bindLike(
     icon: Int,
     controls: WidgetControls,
     isLiked: Boolean,
+    tintColors: Boolean = true,
 ) {
     setImageViewResource(icon, if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav)
-    setInt(icon, "setColorFilter", context.getColor(if (isLiked) R.color.mulic_widget_accent else R.color.mulic_widget_text_muted))
+    if (tintColors) {
+        setInt(icon, "setColorFilter", context.getColor(if (isLiked) R.color.mulic_widget_accent else R.color.mulic_widget_text_muted))
+    }
     bindAction(
         context,
         button,

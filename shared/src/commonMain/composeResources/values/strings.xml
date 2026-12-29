@@ -3651,6 +3651,8 @@
     <string name="widget_track_description">%1$s, %2$s</string>
     <!-- Translators: Accessibility label for a playlist widget's play button. -->
     <string name="widget_play_item">Play %1$s</string>
+    <!-- Translators: Song title and artist header in the mini player widget. First argument is title, second is artist. -->
+    <string name="widget_mini_title_artist">%1$s · %2$s</string>
     <!-- Translators: Label for turntable in the Android home-screen widget. -->
     <string name="widget_turntable">Turntable</string>
     <!-- Translators: Label for the music recognizer option in the Android home-screen widget picker. -->

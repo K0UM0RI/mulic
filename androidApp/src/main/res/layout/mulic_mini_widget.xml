@@ -6,28 +6,32 @@
     android:layout_height="match_parent"
     android:layoutDirection="ltr"
     android:theme="@style/Theme.Widget.Metrolist"
-    tools:ignore="UseAppTint">
+    tools:ignore="UseAppTint"
+    tools:targetApi="s">
 
-    <FrameLayout
+    <ImageView
+        android:id="@+id/mulic_mini_tile_artwork"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/mulic_widget_card">
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/mulic_mini_pill_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_pill_background"
+        android:clipToOutline="true"
+        tools:ignore="UselessParent">
 
         <ImageView
-            android:id="@+id/mulic_mini_glow"
+            android:id="@+id/mulic_mini_surface_background"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:importantForAccessibility="no"
             android:scaleType="fitXY"
-            android:src="@drawable/mulic_widget_glow"
-            android:visibility="gone" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/mulic_widget_border" />
+            android:src="@drawable/widget_pill_background" />
 
         <LinearLayout
             android:id="@+id/mulic_mini_content"
@@ -36,15 +40,19 @@
             android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="8dp">
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
 
             <ImageView
                 android:id="@+id/mulic_mini_artwork"
-                android:layout_width="66dp"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
+                android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
-                android:src="@drawable/mulic_widget_art" />
+                android:src="@mipmap/ic_launcher" />
 
             <LinearLayout
                 android:id="@+id/mulic_mini_right"
@@ -60,20 +68,20 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingEnd="4dp"
+                    android:paddingEnd="6dp"
+                    android:paddingBottom="2dp"
                     android:text="@string/not_playing"
-                    android:textColor="@color/mulic_widget_text"
-                    android:textSize="14sp"
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
                     android:id="@+id/mulic_mini_controls"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
                     android:baselineAligned="false"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
@@ -89,12 +97,12 @@
 
                         <ImageView
                             android:id="@+id/mulic_mini_shuffle_icon"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
                             android:src="@drawable/ic_widget_shuffle"
-                            android:tint="@color/mulic_widget_text_muted" />
+                            android:tint="@color/widget_text_secondary" />
                     </FrameLayout>
 
                     <FrameLayout
@@ -108,34 +116,46 @@
 
                         <ImageView
                             android:id="@+id/mulic_mini_previous_icon"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
                             android:src="@drawable/ic_widget_skip_previous"
-                            android:tint="@color/mulic_widget_text" />
+                            android:tint="@color/widget_on_surface" />
                     </FrameLayout>
 
                     <FrameLayout
                         android:id="@+id/mulic_mini_play"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:layout_marginStart="2dp"
-                        android:layout_marginEnd="2dp"
                         android:layout_weight="1"
-                        android:background="@drawable/mulic_widget_play_background"
                         android:clickable="true"
                         android:contentDescription="@string/play"
                         android:focusable="true">
 
-                        <ImageView
-                            android:id="@+id/mulic_mini_play_icon"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
-                            android:layout_gravity="center"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_widget_play"
-                            android:tint="@color/mulic_widget_on_accent" />
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:layout_gravity="center">
+
+                            <ImageView
+                                android:id="@+id/mulic_mini_play_background"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:importantForAccessibility="no"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/widget_circle_bg"
+                                android:tint="@color/widget_primary" />
+
+                            <ImageView
+                                android:id="@+id/mulic_mini_play_icon"
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_widget_play"
+                                android:tint="@color/widget_on_primary" />
+                        </FrameLayout>
                     </FrameLayout>
 
                     <FrameLayout
@@ -149,12 +169,12 @@
 
                         <ImageView
                             android:id="@+id/mulic_mini_next_icon"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
                             android:src="@drawable/ic_widget_skip_next"
-                            android:tint="@color/mulic_widget_text" />
+                            android:tint="@color/widget_on_surface" />
                     </FrameLayout>
 
                     <FrameLayout
@@ -168,12 +188,12 @@
 
                         <ImageView
                             android:id="@+id/mulic_mini_like_icon"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
                             android:src="@drawable/ic_widget_heart_outline_nav"
-                            android:tint="@color/mulic_widget_text_muted" />
+                            android:tint="@color/widget_on_surface" />
                     </FrameLayout>
                 </LinearLayout>
             </LinearLayout>

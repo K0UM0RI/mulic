@@ -97,7 +97,12 @@ class MetrolistWidgetManager(
     private val imageLoader: ImageLoader,
 ) {
     private val updateMutex = Mutex()
-    private val mulicWidgets = MulicWidgetRenderer(context) { loadAlbumArt(it, MULIC_WIDGET_ARTWORK_PX) }
+    private val mulicWidgets =
+        MulicWidgetRenderer(
+            context = context,
+            loadArtwork = { loadAlbumArt(it, MULIC_WIDGET_ARTWORK_PX) },
+            resolveSchemes = ::resolveSchemesForArtwork,
+        )
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
     private var cachedCookie12Art: Bitmap? = null
