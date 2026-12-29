@@ -184,6 +184,7 @@ internal object MulicDesktopDrivePrefs {
                                 protectedBytes,
                                 DPAPI_ENTROPY.toByteArray(Charsets.UTF_8),
                                 0,
+                                null,
                             )
                         String(plain, Charsets.UTF_8).takeIf(String::isNotBlank)
                     }.getOrNull()
@@ -202,6 +203,8 @@ internal object MulicDesktopDrivePrefs {
                             value.toByteArray(Charsets.UTF_8),
                             DPAPI_ENTROPY.toByteArray(Charsets.UTF_8),
                             0,
+                            null,
+                            null,
                         )
                     props.setProperty(KEY_REFRESH_TOKEN_DPAPI, Base64.getEncoder().encodeToString(protectedBytes))
                 } else {
