@@ -53,6 +53,8 @@ internal object MulicDriveAppDataClient {
     const val MAX_SNAPSHOTS = MulicDriveRestClient.MAX_STATS_SNAPSHOTS
     const val PRIMARY_BACKUP_FILE_NAME = MulicDriveRestClient.PRIMARY_BACKUP_FILE_NAME
     const val PRIMARY_SETTINGS_FILE_NAME = MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME
+    const val SETTINGS_SNAPSHOT_PREFIX = MulicDriveRestClient.SETTINGS_SNAPSHOT_PREFIX
+    const val MAX_SETTINGS_SNAPSHOTS = MulicDriveRestClient.MAX_SETTINGS_SNAPSHOTS
 
     private fun signInOptions(): GoogleSignInOptions =
         GoogleSignInOptions

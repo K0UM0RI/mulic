@@ -6346,8 +6346,11 @@
     <string name="mulic_drive_sync_now">Sync stats now</string>
     <string name="mulic_drive_sync_syncing">Syncing with Google Drive…</string>
     <string name="mulic_drive_sync_summary">Synced %1$d plays (%2$d imported)</string>
+    <string name="mulic_drive_sync_summary_with_settings">Synced %1$d plays (%2$d imported, %3$d settings updated)</string>
     <string name="mulic_drive_sync_auto">Auto-sync stats</string>
     <string name="mulic_drive_sync_auto_desc">Sync automatically every 12 hours when connected to the internet.</string>
+    <string name="mulic_drive_sync_switch_account">Switch Google account</string>
+    <string name="mulic_drive_sync_switch_account_desc">Choose a different Google account for Drive sync and backup.</string>
     <string name="mulic_drive_sync_disconnect">Disconnect Google Drive</string>
     <string name="mulic_drive_sync_disconnect_desc">Stop syncing stats and sign out of Google Drive.</string>
     <string name="mulic_drive_sync_unreadable">The stats backup in Google Drive can't be read, so it was left unchanged. Update Mulic and try again.</string>

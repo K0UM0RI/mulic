@@ -1,12 +1,20 @@
 package com.metrolist.shared.mulic
 
+import com.metrolist.shared.constants.DisplayProfilesJsonKey
+import com.metrolist.shared.constants.ExtendedWideWidgetControlsKey
 import com.metrolist.shared.settings.PortableSetting
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.SettingType
+import com.metrolist.shared.settings.Settings
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MulicSettingsSyncMergerTest {
@@ -182,5 +190,243 @@ class MulicSettingsSyncMergerTest {
         assertFailsWith<IllegalArgumentException> {
             MulicSettingsSyncMerger.decodePayload(MulicSettingsSyncMerger.encodePayload(newerSchema))
         }
+    }
+
+    private fun profileIds(rawJson: String): List<String> =
+        Json
+            .parseToJsonElement(rawJson)
+            .jsonArray
+            .map { it.jsonObject["id"]!!.jsonPrimitive.content }
+
+    private fun profileNameById(
+        rawJson: String,
+        id: String,
+    ): String =
+        Json
+            .parseToJsonElement(rawJson)
+            .jsonArray
+            .first { it.jsonObject["id"]!!.jsonPrimitive.content == id }
+            .jsonObject["name"]!!
+            .jsonPrimitive
+            .content
+
+    @Test
+    fun mergesDisjointDisplayProfilesAcrossDevices() {
+        val androidProfile =
+            """{"id":"profile-a","name":"OLED Android","snapshot":{"themeMode":"DARK"},"updatedAtEpochMs":3000}"""
+        val desktopProfile =
+            """{"id":"profile-b","name":"Wide Desktop","snapshot":{"themeMode":"LIGHT"},"updatedAtEpochMs":2000}"""
+
+        val local =
+            PortableSettings(
+                entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$desktopProfile]")),
+            )
+        val remote =
+            MulicSettingsSyncPayload(
+                schemaVersion = 1,
+                updatedAtEpochMs = 3_000L,
+                deviceId = "android-1",
+                entries =
+                    mapOf(
+                        DisplayProfilesJsonKey to
+                            MulicSyncedSettingEntry(SettingType.STRING, "[$androidProfile]", 3_000L, "android-1"),
+                    ),
+            )
+
+        val result =
+            MulicSettingsSyncMerger.merge(
+                local = local,
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 2_000L),
+                localDeviceId = "desktop-1",
+                remote = remote,
+            )
+
+        assertTrue(result.needsUpload)
+        assertEquals(1, result.toApplyLocally.size)
+        val mergedJson = result.mergedEntries[DisplayProfilesJsonKey]!!.value
+        assertEquals(listOf("profile-a", "profile-b"), profileIds(mergedJson))
+        assertEquals(mergedJson, result.toApplyLocally.single().value)
+    }
+
+    @Test
+    fun resolvesSameIdDisplayProfileConflictByTimestampAndDeviceId() {
+        val localNewerProfile =
+            """{"id":"p1","name":"Local Newer","snapshot":{"themeMode":"DARK"},"updatedAtEpochMs":5000}"""
+        val remoteOlderProfile =
+            """{"id":"p1","name":"Remote Older","snapshot":{"themeMode":"LIGHT"},"updatedAtEpochMs":3000}"""
+        val newerWins =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localNewerProfile]"))),
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 4_000L),
+                localDeviceId = "dev-a",
+                remote =
+                    MulicSettingsSyncPayload(
+                        schemaVersion = 1,
+                        updatedAtEpochMs = 6_000L,
+                        deviceId = "dev-z",
+                        entries =
+                            mapOf(
+                                DisplayProfilesJsonKey to
+                                    MulicSyncedSettingEntry(SettingType.STRING, "[$remoteOlderProfile]", 6_000L, "dev-z"),
+                            ),
+                    ),
+            )
+        assertTrue(newerWins.needsUpload)
+        assertTrue(newerWins.toApplyLocally.isEmpty())
+        assertEquals("Local Newer", profileNameById(newerWins.mergedEntries[DisplayProfilesJsonKey]!!.value, "p1"))
+
+        val localTie =
+            """{"id":"p1","name":"Local Tie","snapshot":{"themeMode":"DARK"},"updatedAtEpochMs":5000}"""
+        val remoteTie =
+            """{"id":"p1","name":"Remote Tie","snapshot":{"themeMode":"LIGHT"},"updatedAtEpochMs":5000}"""
+        val remoteEntry =
+            MulicSyncedSettingEntry(SettingType.STRING, "[$remoteTie]", 5_000L, "dev-z")
+        val localLosesTie =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localTie]"))),
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 5_000L),
+                localDeviceId = "dev-a",
+                remote = MulicSettingsSyncPayload(1, 5_000L, "dev-z", mapOf(DisplayProfilesJsonKey to remoteEntry)),
+            )
+        assertFalse(localLosesTie.needsUpload)
+        assertEquals("Remote Tie", profileNameById(localLosesTie.toApplyLocally.single().value, "p1"))
+
+        val localWinsTie =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localTie]"))),
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 5_000L),
+                localDeviceId = "dev-zz",
+                remote = MulicSettingsSyncPayload(1, 5_000L, "dev-z", mapOf(DisplayProfilesJsonKey to remoteEntry)),
+            )
+        assertTrue(localWinsTie.needsUpload)
+        assertTrue(localWinsTie.toApplyLocally.isEmpty())
+        assertEquals("Local Tie", profileNameById(localWinsTie.mergedEntries[DisplayProfilesJsonKey]!!.value, "p1"))
+    }
+
+    @Test
+    fun foldMergesDuplicateRemoteSettingsPayloadsOldestToNewest() {
+        assertNull(MulicSettingsSyncMerger.mergeRemotePayloads(emptyList()))
+
+        val profileA = """{"id":"a","name":"A","snapshot":{},"updatedAtEpochMs":1000}"""
+        val profileB = """{"id":"b","name":"B","snapshot":{},"updatedAtEpochMs":2000}"""
+        val older =
+            MulicSettingsSyncPayload(
+                schemaVersion = 1,
+                updatedAtEpochMs = 2_000L,
+                deviceId = "android-1",
+                entries =
+                    mapOf(
+                        "themeMode" to MulicSyncedSettingEntry(SettingType.INT, "1", 1_000L, "android-1"),
+                        "slimNavBar" to MulicSyncedSettingEntry(SettingType.BOOLEAN, "true", 2_000L, "android-1"),
+                        DisplayProfilesJsonKey to MulicSyncedSettingEntry(SettingType.STRING, "[$profileA]", 1_000L, "android-1"),
+                    ),
+            )
+        val newer =
+            MulicSettingsSyncPayload(
+                schemaVersion = 1,
+                updatedAtEpochMs = 3_000L,
+                deviceId = "desktop-1",
+                entries =
+                    mapOf(
+                        "themeMode" to MulicSyncedSettingEntry(SettingType.INT, "2", 3_000L, "desktop-1"),
+                        "slimNavBar" to MulicSyncedSettingEntry(SettingType.BOOLEAN, "false", 1_500L, "desktop-1"),
+                        DisplayProfilesJsonKey to MulicSyncedSettingEntry(SettingType.STRING, "[$profileB]", 2_000L, "desktop-1"),
+                    ),
+            )
+
+        val merged = MulicSettingsSyncMerger.mergeRemotePayloads(listOf(older, newer))!!
+        assertEquals("2", merged.entries["themeMode"]?.value)
+        assertEquals("desktop-1", merged.entries["themeMode"]?.updatedByDeviceId)
+        assertEquals("true", merged.entries["slimNavBar"]?.value)
+        assertEquals("android-1", merged.entries["slimNavBar"]?.updatedByDeviceId)
+        assertEquals(listOf("b", "a"), profileIds(merged.entries[DisplayProfilesJsonKey]!!.value))
+    }
+
+    @Test
+    fun preservesUnknownDisplayProfileFieldsAndGuardsMalformedJson() {
+        val futureRemote =
+            """[{"id":"future-1","name":"Future","snapshot":{"themeMode":"DARK"},"updatedAtEpochMs":4000,"futureField":"keep"}]"""
+        val validLocal =
+            """[{"id":"local-1","name":"Local","snapshot":{"themeMode":"LIGHT"},"updatedAtEpochMs":1000}]"""
+        val forwardCompat =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, validLocal))),
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 1_000L),
+                localDeviceId = "dev-a",
+                remote =
+                    MulicSettingsSyncPayload(
+                        schemaVersion = 1,
+                        updatedAtEpochMs = 4_000L,
+                        deviceId = "dev-b",
+                        entries =
+                            mapOf(
+                                DisplayProfilesJsonKey to
+                                    MulicSyncedSettingEntry(SettingType.STRING, futureRemote, 4_000L, "dev-b"),
+                            ),
+                    ),
+            )
+        val mergedFuture =
+            Json
+                .parseToJsonElement(forwardCompat.mergedEntries[DisplayProfilesJsonKey]!!.value)
+                .jsonArray
+                .first { it.jsonObject["id"]!!.jsonPrimitive.content == "future-1" }
+                .jsonObject
+        assertEquals("keep", mergedFuture["futureField"]?.jsonPrimitive?.content)
+
+        assertFalse(MulicSettingsSyncMerger.isValidDisplayProfilesCatalog("not-json"))
+        assertFalse(MulicSettingsSyncMerger.isValidDisplayProfilesCatalog("{}"))
+        assertFalse(MulicSettingsSyncMerger.isValidDisplayProfilesCatalog("""[{"id":"missing-snapshot"}]"""))
+        assertFalse(MulicSettingsSyncMerger.isValidDisplayProfilesCatalog("""[{"id":"","name":"Blank","snapshot":{}}]"""))
+        assertTrue(MulicSettingsSyncMerger.isValidDisplayProfilesCatalog("[]"))
+        assertTrue(MulicSettingsSyncMerger.isValidDisplayProfilesCatalog(futureRemote))
+
+        val malformedRemote = """{"broken":true}"""
+        val guarded =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, validLocal))),
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 2_000L),
+                localDeviceId = "dev-a",
+                remote =
+                    MulicSettingsSyncPayload(
+                        schemaVersion = 1,
+                        updatedAtEpochMs = 5_000L,
+                        deviceId = "dev-b",
+                        entries =
+                            mapOf(
+                                DisplayProfilesJsonKey to
+                                    MulicSyncedSettingEntry(SettingType.STRING, malformedRemote, 5_000L, "dev-b"),
+                            ),
+                    ),
+            )
+        assertTrue(guarded.toApplyLocally.isEmpty())
+        assertFalse(guarded.needsUpload)
+        assertEquals(malformedRemote, guarded.mergedEntries[DisplayProfilesJsonKey]?.value)
+
+        val recoverLocal =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "corrupt"))),
+                localTimestamps = mapOf(DisplayProfilesJsonKey to 2_000L),
+                localDeviceId = "dev-a",
+                remote =
+                    MulicSettingsSyncPayload(
+                        schemaVersion = 1,
+                        updatedAtEpochMs = 5_000L,
+                        deviceId = "dev-b",
+                        entries =
+                            mapOf(
+                                DisplayProfilesJsonKey to
+                                    MulicSyncedSettingEntry(SettingType.STRING, futureRemote, 5_000L, "dev-b"),
+                            ),
+                    ),
+            )
+        assertEquals(futureRemote, recoverLocal.toApplyLocally.single().value)
+        assertFalse(recoverLocal.needsUpload)
+    }
+
+    @Test
+    fun syncExcludedKeysIncludesPlatformSpecificKeys() {
+        assertTrue("launchAtStartup" in Settings.syncExcludedKeys)
+        assertTrue("launchMinimizedToTray" in Settings.syncExcludedKeys)
+        assertTrue(ExtendedWideWidgetControlsKey in Settings.syncExcludedKeys)
     }
 }

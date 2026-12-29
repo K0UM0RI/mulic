@@ -49,6 +49,8 @@ object MulicDriveRestClient {
     const val MAX_STATS_SNAPSHOTS = 5
     const val PRIMARY_BACKUP_FILE_NAME = "mulic_backup_latest.zip"
     const val PRIMARY_SETTINGS_FILE_NAME = "mulic_settings_sync_v1.json"
+    const val SETTINGS_SNAPSHOT_PREFIX = "mulic_settings_snapshot_"
+    const val MAX_SETTINGS_SNAPSHOTS = 3
 
     private const val FILES_ENDPOINT = "https://www.googleapis.com/drive/v3/files"
     private const val UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/drive/v3/files"
@@ -57,6 +59,9 @@ object MulicDriveRestClient {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val client by lazy { sharedOkHttpClient.newBuilder().build() }
+
+    fun sortOldestFirst(files: List<MulicDriveAppDataFile>): List<MulicDriveAppDataFile> =
+        files.sortedWith(compareBy<MulicDriveAppDataFile> { it.modifiedTime.orEmpty() }.thenBy { it.id })
 
     fun listFiles(accessToken: String): List<MulicDriveAppDataFile> {
         val url =

@@ -288,6 +288,7 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.PlaylistPickerSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.mulic.MulicSettingsSyncMerger
 import com.metrolist.shared.playback.SleepTimerDefaults
 import com.metrolist.shared.remoteapi.DEFAULT_REMOTE_API_PORT
 import com.metrolist.shared.update.ReleaseVersion
@@ -1398,7 +1399,8 @@ class Settings(
                 .filterNot { it.key in syncExcludedKeys || it.key in convertedPortableSettingTypes }
                 .filter { entry ->
                     entry.isValidValue() &&
-                        (entry.key != ArtistNameAliasesJsonKey || runCatching { ArtistNameAliases.deserialize(entry.value) }.isSuccess)
+                        (entry.key != ArtistNameAliasesJsonKey || runCatching { ArtistNameAliases.deserialize(entry.value) }.isSuccess) &&
+                        (entry.key != DisplayProfilesJsonKey || MulicSettingsSyncMerger.isValidDisplayProfilesCatalog(entry.value))
                 }.toList()
         if (valid.isEmpty()) return 0
         suppressWriteCallback = true
@@ -1774,6 +1776,9 @@ class Settings(
                     "enableSystemWindowFrame",
                     "minimizeToTrayOnClose",
                     "desktopTrayToggleOnClick",
+                    "launchAtStartup",
+                    "launchMinimizedToTray",
+                    ExtendedWideWidgetControlsKey,
                     ShowTaskbarProgressKey,
                     "waylandDefaultFrameApplied",
                     "disableWaylandScaleFix",

@@ -64,6 +64,15 @@ data class MulicDesktopDriveSyncOutcome(
  */
 object MulicDesktopDriveSyncManager {
     private const val AUTO_SYNC_INTERVAL_MS = 12L * 60L * 60L * 1_000L
+    private const val RECONNECT_SYNC_COOLDOWN_MS = 20_000L
+    private const val MAX_SYNC_ATTEMPTS = 3
+
+    private data class StatsSyncStepResult(
+        val totalMergedEvents: Int,
+        val importedLocally: Int,
+        val uploadedToDrive: Boolean,
+        val latestFiles: List<MulicDriveAppDataFile>,
+    )
 
     private val syncMutex = Mutex()
     private val _state = MutableStateFlow(MulicDesktopDriveSyncUiState())
@@ -71,6 +80,9 @@ object MulicDesktopDriveSyncManager {
 
     @Volatile
     private var started = false
+
+    @Volatile
+    private var lastAutoSyncAttemptMs = 0L
 
     fun isConfigured(): Boolean = MulicDesktopDriveAuth.isConfigured()
 
@@ -97,6 +109,7 @@ object MulicDesktopDriveSyncManager {
         refreshState()
         scope.launch(Dispatchers.IO) {
             if (shouldAutoSync()) {
+                lastAutoSyncAttemptMs = System.currentTimeMillis()
                 syncNow(database).onFailure { error ->
                     AppLogger.warning("MulicDriveSync", "Initial Drive sync failed", error)
                 }
@@ -104,9 +117,25 @@ object MulicDesktopDriveSyncManager {
             while (isActive) {
                 delay(AUTO_SYNC_INTERVAL_MS)
                 if (shouldAutoSync()) {
+                    lastAutoSyncAttemptMs = System.currentTimeMillis()
                     syncNow(database).onFailure { error ->
                         AppLogger.warning("MulicDriveSync", "Periodic Drive sync failed", error)
                     }
+                }
+            }
+        }
+        scope.launch(Dispatchers.IO) {
+            var wasConnected = PlaybackNetworkStateStore.current.connected
+            PlaybackNetworkStateStore.state.collect { network ->
+                val reconnected = !wasConnected && network.connected
+                wasConnected = network.connected
+                if (!reconnected || !shouldAutoSync()) return@collect
+                val now = System.currentTimeMillis()
+                val lastActivityMs = maxOf(lastAutoSyncAttemptMs, MulicDesktopDrivePrefs.lastSyncEpochMs)
+                if (now - lastActivityMs < RECONNECT_SYNC_COOLDOWN_MS) return@collect
+                lastAutoSyncAttemptMs = now
+                syncNow(database).onFailure { error ->
+                    AppLogger.warning("MulicDriveSync", "Reconnect Drive sync failed", error)
                 }
             }
         }
@@ -152,10 +181,13 @@ object MulicDesktopDriveSyncManager {
             )
     }
 
-    suspend fun connectAndSync(database: MusicDatabase): Result<MulicDesktopDriveSyncOutcome> {
+    suspend fun connectAndSync(
+        database: MusicDatabase,
+        selectAccount: Boolean = false,
+    ): Result<MulicDesktopDriveSyncOutcome> {
         _state.value = _state.value.copy(isConnecting = true, lastError = null)
         return try {
-            val email = MulicDesktopDriveAuth.signInWithBrowser()
+            val email = MulicDesktopDriveAuth.signInWithBrowser(selectAccount = selectAccount)
             MulicDesktopDrivePrefs.connectedEmail = email
             MulicDesktopDrivePrefs.lastError = null
             _state.value = _state.value.copy(isConnecting = false, connectedEmail = email, lastError = null)
@@ -170,6 +202,9 @@ object MulicDesktopDriveSyncManager {
             Result.failure(e)
         }
     }
+
+    suspend fun switchAccount(database: MusicDatabase): Result<MulicDesktopDriveSyncOutcome> =
+        connectAndSync(database, selectAccount = true)
 
     private suspend fun <T> withAuthRetry(block: (token: String) -> T): T =
         withContext(Dispatchers.IO) {
@@ -189,92 +224,15 @@ object MulicDesktopDriveSyncManager {
         return syncMutex.withLock {
             _state.value = _state.value.copy(isSyncing = true, lastError = null)
             try {
-                val localEvents = database.exportMulicStatsEvents()
-                val files = withAuthRetry { token -> MulicDriveRestClient.listFiles(token) }
-                val backupFile = files.firstOrNull { it.name == MulicDriveRestClient.PRIMARY_BACKUP_FILE_NAME }
-                if (backupFile != null) {
-                    MulicDesktopDrivePrefs.remoteBackupModifiedTime = backupFile.modifiedTime
-                    MulicDesktopDrivePrefs.remoteBackupSizeBytes = backupFile.sizeBytes ?: 0L
-                }
-                val primaryFile = files.firstOrNull { it.name == MulicDriveRestClient.PRIMARY_STATS_FILE_NAME }
-                val remoteRaw =
-                    primaryFile?.let { file ->
-                        withAuthRetry { token -> MulicDriveRestClient.downloadFileText(token, file.id) }
-                    }
-                val remotePayload =
-                    remoteRaw?.takeIf(String::isNotBlank)?.let { raw ->
-                        try {
-                            MulicStatsSyncMerger.decodePayload(raw)
-                        } catch (e: IllegalArgumentException) {
-                            throw IOException(getString(Res.string.mulic_drive_sync_unreadable), e)
-                        }
-                    }
-                val remoteEvents = remotePayload?.events.orEmpty()
-
-                val mergeResult =
-                    MulicStatsSyncMerger.merge(
-                        local = localEvents,
-                        remote = remoteEvents,
-                        localDeletedKeys = MulicDesktopDrivePrefs.deletedKeys,
-                        remoteDeletedKeys = remotePayload?.deletedKeys.orEmpty(),
-                    )
-                database.deleteMulicStatsEvents(mergeResult.toDeleteLocally)
-                MulicDesktopDrivePrefs.addDeletedKeys(mergeResult.deletedKeys)
-                val importedCount =
-                    if (mergeResult.toImportLocally.isNotEmpty()) {
-                        database.importMulicStatsEvents(mergeResult.toImportLocally)
-                    } else {
-                        0
-                    }
-
-                var uploaded = false
-                if (primaryFile == null || mergeResult.hasLocalAdditions) {
-                    val now = System.currentTimeMillis()
-                    if (!remoteRaw.isNullOrBlank() && remoteEvents.isNotEmpty()) {
-                        val snapshotName = "${MulicDriveRestClient.STATS_SNAPSHOT_PREFIX}$now.json"
-                        runCatching {
-                            withAuthRetry { token ->
-                                MulicDriveRestClient.uploadFileText(token, null, snapshotName, remoteRaw)
-                            }
-                            val snapshots =
-                                files
-                                    .filter { it.name.startsWith(MulicDriveRestClient.STATS_SNAPSHOT_PREFIX) }
-                                    .sortedByDescending { it.name }
-                            snapshots
-                                .drop(MulicDriveRestClient.MAX_STATS_SNAPSHOTS - 1)
-                                .forEach { old ->
-                                    runCatching { withAuthRetry { token -> MulicDriveRestClient.deleteFile(token, old.id) } }
-                                }
-                        }
-                    }
-                    val payload =
-                        MulicStatsSyncPayload(
-                            schemaVersion = 1,
-                            updatedAtEpochMs = now,
-                            deviceId = MulicDesktopDrivePrefs.deviceId,
-                            events = mergeResult.mergedEvents,
-                            deletedKeys = mergeResult.deletedKeys,
-                        )
-                    val encoded = MulicStatsSyncMerger.encodePayload(payload)
-                    withAuthRetry { token ->
-                        MulicDriveRestClient.uploadFileText(
-                            accessToken = token,
-                            existingFileId = primaryFile?.id,
-                            name = MulicDriveRestClient.PRIMARY_STATS_FILE_NAME,
-                            jsonContent = encoded,
-                        )
-                    }
-                    uploaded = true
-                }
-
-                val settingsImported = syncSettings(files)
+                val statsResult = syncStats(database)
+                val settingsImported = syncSettings(statsResult.latestFiles)
 
                 val now = System.currentTimeMillis()
                 val outcome =
                     MulicDesktopDriveSyncOutcome(
-                        totalMergedEvents = mergeResult.mergedEvents.size,
-                        importedLocally = importedCount,
-                        uploadedToDrive = uploaded,
+                        totalMergedEvents = statsResult.totalMergedEvents,
+                        importedLocally = statsResult.importedLocally,
+                        uploadedToDrive = statsResult.uploadedToDrive,
                         settingsImported = settingsImported,
                     )
                 MulicDesktopDrivePrefs.lastSyncEpochMs = now
@@ -395,57 +353,242 @@ object MulicDesktopDriveSyncManager {
         }
     }
 
-    private suspend fun syncSettings(files: List<MulicDriveAppDataFile>): Int {
-        val settingsFile = files.firstOrNull { it.name == MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME }
-        val remoteRaw =
-            settingsFile?.let { file ->
-                withAuthRetry { token -> MulicDriveRestClient.downloadFileText(token, file.id) }
+    private suspend fun syncStats(database: MusicDatabase): StatsSyncStepResult {
+        var files = withAuthRetry { token -> MulicDriveRestClient.listFiles(token) }
+        for (attempt in 1..MAX_SYNC_ATTEMPTS) {
+            val backupFile = files.firstOrNull { it.name == MulicDriveRestClient.PRIMARY_BACKUP_FILE_NAME }
+            if (backupFile != null) {
+                MulicDesktopDrivePrefs.remoteBackupModifiedTime = backupFile.modifiedTime
+                MulicDesktopDrivePrefs.remoteBackupSizeBytes = backupFile.sizeBytes ?: 0L
             }
-        val remotePayload =
-            if (!remoteRaw.isNullOrBlank()) {
-                try {
-                    MulicSettingsSyncMerger.decodePayload(remoteRaw)
-                } catch (e: IllegalArgumentException) {
-                    // Abort settings upload so corrupt or newer-schema remote data is never overwritten.
-                    AppLogger.warning("MulicDriveSync", "Skipping settings sync: remote payload unreadable", e)
-                    return 0
+            val localEvents = database.exportMulicStatsEvents()
+            val statsFiles =
+                MulicDriveRestClient.sortOldestFirst(
+                    files.filter { it.name == MulicDriveRestClient.PRIMARY_STATS_FILE_NAME },
+                )
+            val canonicalFile = statsFiles.lastOrNull()
+            val expectedIds = statsFiles.map { it.id }.toSet()
+            val expectedModifiedTime = canonicalFile?.modifiedTime
+            val downloadedStats =
+                statsFiles.map { file ->
+                    file to withAuthRetry { token -> MulicDriveRestClient.downloadFileText(token, file.id) }
                 }
-            } else {
-                null
+            val remotePayloads =
+                downloadedStats.mapNotNull { (_, raw) ->
+                    raw.takeIf(String::isNotBlank)?.let { nonBlank ->
+                        try {
+                            MulicStatsSyncMerger.decodePayload(nonBlank)
+                        } catch (e: IllegalArgumentException) {
+                            throw IOException(getString(Res.string.mulic_drive_sync_unreadable), e)
+                        }
+                    }
+                }
+            val remotePayload = MulicStatsSyncMerger.mergeRemotePayloads(remotePayloads)
+            val remoteEvents = remotePayload?.events.orEmpty()
+            val mergeResult =
+                MulicStatsSyncMerger.merge(
+                    local = localEvents,
+                    remote = remoteEvents,
+                    localDeletedKeys = MulicDesktopDrivePrefs.deletedKeys,
+                    remoteDeletedKeys = remotePayload?.deletedKeys.orEmpty(),
+                )
+            val needsUpload = canonicalFile == null || mergeResult.hasLocalAdditions || statsFiles.size > 1
+            if (needsUpload) {
+                val latestFiles = withAuthRetry { token -> MulicDriveRestClient.listFiles(token) }
+                val latestStatsFiles =
+                    MulicDriveRestClient.sortOldestFirst(
+                        latestFiles.filter { it.name == MulicDriveRestClient.PRIMARY_STATS_FILE_NAME },
+                    )
+                val latestCanonical = latestStatsFiles.lastOrNull()
+                val remoteChanged =
+                    latestStatsFiles.map { it.id }.toSet() != expectedIds ||
+                        latestCanonical?.modifiedTime != expectedModifiedTime
+                if (remoteChanged) {
+                    if (attempt < MAX_SYNC_ATTEMPTS) {
+                        files = latestFiles
+                        continue
+                    }
+                    throw IOException("Google Drive stats changed concurrently after $MAX_SYNC_ATTEMPTS attempts. Please retry sync.")
+                }
+
+                val now = System.currentTimeMillis()
+                val canonicalRaw = downloadedStats.lastOrNull()?.second
+                if (canonicalFile != null && !canonicalRaw.isNullOrBlank() && remoteEvents.isNotEmpty()) {
+                    val snapshotName = "${MulicDriveRestClient.STATS_SNAPSHOT_PREFIX}$now.json"
+                    runCatching {
+                        withAuthRetry { token ->
+                            MulicDriveRestClient.uploadFileText(token, null, snapshotName, canonicalRaw)
+                        }
+                        val snapshots =
+                            latestFiles
+                                .filter { it.name.startsWith(MulicDriveRestClient.STATS_SNAPSHOT_PREFIX) }
+                                .sortedByDescending { it.name }
+                        snapshots
+                            .drop(MulicDriveRestClient.MAX_STATS_SNAPSHOTS - 1)
+                            .forEach { old ->
+                                runCatching { withAuthRetry { token -> MulicDriveRestClient.deleteFile(token, old.id) } }
+                            }
+                    }
+                }
+                val payload =
+                    MulicStatsSyncPayload(
+                        schemaVersion = 1,
+                        updatedAtEpochMs = now,
+                        deviceId = MulicDesktopDrivePrefs.deviceId,
+                        events = mergeResult.mergedEvents,
+                        deletedKeys = mergeResult.deletedKeys,
+                    )
+                val encoded = MulicStatsSyncMerger.encodePayload(payload)
+                withAuthRetry { token ->
+                    MulicDriveRestClient.uploadFileText(
+                        accessToken = token,
+                        existingFileId = canonicalFile?.id,
+                        name = MulicDriveRestClient.PRIMARY_STATS_FILE_NAME,
+                        jsonContent = encoded,
+                    )
+                }
+                statsFiles.dropLast(1).forEach { duplicate ->
+                    runCatching { withAuthRetry { token -> MulicDriveRestClient.deleteFile(token, duplicate.id) } }
+                }
+                database.deleteMulicStatsEvents(mergeResult.toDeleteLocally)
+                MulicDesktopDrivePrefs.addDeletedKeys(mergeResult.deletedKeys)
+                val importedCount =
+                    if (mergeResult.toImportLocally.isNotEmpty()) {
+                        database.importMulicStatsEvents(mergeResult.toImportLocally)
+                    } else {
+                        0
+                    }
+                return StatsSyncStepResult(
+                    totalMergedEvents = mergeResult.mergedEvents.size,
+                    importedLocally = importedCount,
+                    uploadedToDrive = true,
+                    latestFiles = latestFiles,
+                )
             }
-        val mergeResult =
-            MulicSettingsSyncMerger.merge(
-                local = Settings.shared.exportSyncSettings(),
-                localTimestamps = MulicDesktopDrivePrefs.settingsTimestamps,
-                localDeviceId = MulicDesktopDrivePrefs.deviceId,
-                remote = remotePayload,
-                excludedKeys = Settings.shared.syncExcludedKeys,
+
+            database.deleteMulicStatsEvents(mergeResult.toDeleteLocally)
+            MulicDesktopDrivePrefs.addDeletedKeys(mergeResult.deletedKeys)
+            val importedCount =
+                if (mergeResult.toImportLocally.isNotEmpty()) {
+                    database.importMulicStatsEvents(mergeResult.toImportLocally)
+                } else {
+                    0
+                }
+            return StatsSyncStepResult(
+                totalMergedEvents = mergeResult.mergedEvents.size,
+                importedLocally = importedCount,
+                uploadedToDrive = false,
+                latestFiles = files,
             )
-        val appliedCount =
-            if (mergeResult.toApplyLocally.isNotEmpty()) {
-                Settings.shared.importSyncSettings(mergeResult.toApplyLocally)
-            } else {
-                0
-            }
-        MulicDesktopDrivePrefs.replaceSettingsTimestamps(mergeResult.mergedTimestamps)
-        if (settingsFile == null || mergeResult.needsUpload) {
-            val payload =
-                MulicSettingsSyncPayload(
-                    schemaVersion = 1,
-                    updatedAtEpochMs = System.currentTimeMillis(),
-                    deviceId = MulicDesktopDrivePrefs.deviceId,
-                    entries = mergeResult.mergedEntries,
-                )
-            val encoded = MulicSettingsSyncMerger.encodePayload(payload)
-            withAuthRetry { token ->
-                MulicDriveRestClient.uploadFileText(
-                    accessToken = token,
-                    existingFileId = settingsFile?.id,
-                    name = MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME,
-                    jsonContent = encoded,
-                )
-            }
         }
-        return appliedCount
+        throw IOException("Google Drive stats changed concurrently after $MAX_SYNC_ATTEMPTS attempts. Please retry sync.")
+    }
+
+    private suspend fun syncSettings(files: List<MulicDriveAppDataFile>): Int {
+        var currentFiles = files
+        for (attempt in 1..MAX_SYNC_ATTEMPTS) {
+            val settingsFiles =
+                MulicDriveRestClient.sortOldestFirst(
+                    currentFiles.filter { it.name == MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME },
+                )
+            val canonicalFile = settingsFiles.lastOrNull()
+            val expectedIds = settingsFiles.map { it.id }.toSet()
+            val expectedModifiedTime = canonicalFile?.modifiedTime
+            val downloadedSettings =
+                settingsFiles.map { file ->
+                    file to withAuthRetry { token -> MulicDriveRestClient.downloadFileText(token, file.id) }
+                }
+            val remotePayloads = ArrayList<MulicSettingsSyncPayload>(downloadedSettings.size)
+            for ((_, raw) in downloadedSettings) {
+                if (raw.isNotBlank()) {
+                    val decoded =
+                        try {
+                            MulicSettingsSyncMerger.decodePayload(raw)
+                        } catch (e: IllegalArgumentException) {
+                            // Abort settings upload so corrupt or newer-schema remote data is never overwritten.
+                            AppLogger.warning("MulicDriveSync", "Skipping settings sync: remote payload unreadable", e)
+                            return 0
+                        }
+                    remotePayloads.add(decoded)
+                }
+            }
+            val remotePayload = MulicSettingsSyncMerger.mergeRemotePayloads(remotePayloads)
+            val mergeResult =
+                MulicSettingsSyncMerger.merge(
+                    local = Settings.shared.exportSyncSettings(),
+                    localTimestamps = MulicDesktopDrivePrefs.settingsTimestamps,
+                    localDeviceId = MulicDesktopDrivePrefs.deviceId,
+                    remote = remotePayload,
+                    excludedKeys = Settings.shared.syncExcludedKeys,
+                )
+            val needsUpload = canonicalFile == null || mergeResult.needsUpload || settingsFiles.size > 1
+            if (needsUpload) {
+                val latestFiles = withAuthRetry { token -> MulicDriveRestClient.listFiles(token) }
+                val latestSettingsFiles =
+                    MulicDriveRestClient.sortOldestFirst(
+                        latestFiles.filter { it.name == MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME },
+                    )
+                val latestCanonical = latestSettingsFiles.lastOrNull()
+                val remoteChanged =
+                    latestSettingsFiles.map { it.id }.toSet() != expectedIds ||
+                        latestCanonical?.modifiedTime != expectedModifiedTime
+                if (remoteChanged) {
+                    if (attempt < MAX_SYNC_ATTEMPTS) {
+                        currentFiles = latestFiles
+                        continue
+                    }
+                    throw IOException("Google Drive settings changed concurrently after $MAX_SYNC_ATTEMPTS attempts. Please retry sync.")
+                }
+
+                val now = System.currentTimeMillis()
+                val canonicalRaw = downloadedSettings.lastOrNull()?.second
+                if (canonicalFile != null && !canonicalRaw.isNullOrBlank()) {
+                    val snapshotName = "${MulicDriveRestClient.SETTINGS_SNAPSHOT_PREFIX}$now.json"
+                    runCatching {
+                        withAuthRetry { token ->
+                            MulicDriveRestClient.uploadFileText(token, null, snapshotName, canonicalRaw)
+                        }
+                        val snapshots =
+                            latestFiles
+                                .filter { it.name.startsWith(MulicDriveRestClient.SETTINGS_SNAPSHOT_PREFIX) }
+                                .sortedByDescending { it.name }
+                        snapshots
+                            .drop(MulicDriveRestClient.MAX_SETTINGS_SNAPSHOTS - 1)
+                            .forEach { old ->
+                                runCatching { withAuthRetry { token -> MulicDriveRestClient.deleteFile(token, old.id) } }
+                            }
+                    }
+                }
+                val payload =
+                    MulicSettingsSyncPayload(
+                        schemaVersion = 1,
+                        updatedAtEpochMs = now,
+                        deviceId = MulicDesktopDrivePrefs.deviceId,
+                        entries = mergeResult.mergedEntries,
+                    )
+                val encoded = MulicSettingsSyncMerger.encodePayload(payload)
+                withAuthRetry { token ->
+                    MulicDriveRestClient.uploadFileText(
+                        accessToken = token,
+                        existingFileId = canonicalFile?.id,
+                        name = MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME,
+                        jsonContent = encoded,
+                    )
+                }
+                settingsFiles.dropLast(1).forEach { duplicate ->
+                    runCatching { withAuthRetry { token -> MulicDriveRestClient.deleteFile(token, duplicate.id) } }
+                }
+            }
+
+            val appliedCount =
+                if (mergeResult.toApplyLocally.isNotEmpty()) {
+                    Settings.shared.importSyncSettings(mergeResult.toApplyLocally)
+                } else {
+                    0
+                }
+            MulicDesktopDrivePrefs.replaceSettingsTimestamps(mergeResult.mergedTimestamps)
+            return appliedCount
+        }
+        throw IOException("Google Drive settings changed concurrently after $MAX_SYNC_ATTEMPTS attempts. Please retry sync.")
     }
 }

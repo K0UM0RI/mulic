@@ -38,6 +38,9 @@ import com.metrolist.shared.generated.resources.mulic_drive_sync_disconnect
 import com.metrolist.shared.generated.resources.mulic_drive_sync_disconnect_desc
 import com.metrolist.shared.generated.resources.mulic_drive_sync_now
 import com.metrolist.shared.generated.resources.mulic_drive_sync_summary
+import com.metrolist.shared.generated.resources.mulic_drive_sync_summary_with_settings
+import com.metrolist.shared.generated.resources.mulic_drive_sync_switch_account
+import com.metrolist.shared.generated.resources.mulic_drive_sync_switch_account_desc
 import com.metrolist.shared.generated.resources.mulic_drive_sync_syncing
 import com.metrolist.shared.generated.resources.mulic_drive_sync_title
 import com.metrolist.shared.generated.resources.mulic_offline_yt_history_all_synced
@@ -150,12 +153,7 @@ internal fun MulicDesktopCloudSyncSection(
                                 MulicDesktopDriveSyncManager
                                     .connectAndSync(database)
                                     .onSuccess { outcome ->
-                                        statusMessage =
-                                            getString(
-                                                Res.string.mulic_drive_sync_summary,
-                                                outcome.totalMergedEvents,
-                                                outcome.importedLocally,
-                                            )
+                                        statusMessage = formatSyncOutcome(outcome.totalMergedEvents, outcome.importedLocally, outcome.settingsImported)
                                     }.onFailure { error ->
                                         statusMessage = error.message
                                     }
@@ -169,6 +167,16 @@ internal fun MulicDesktopCloudSyncSection(
                     when {
                         driveState.isSyncing -> stringResource(Res.string.mulic_drive_sync_syncing)
                         !driveState.lastError.isNullOrBlank() -> driveState.lastError.orEmpty()
+                        summaryParts.size >= 3 -> {
+                            val total = summaryParts[0].toIntOrNull() ?: 0
+                            val imported = summaryParts[1].toIntOrNull() ?: 0
+                            val settingsImported = summaryParts[2].toIntOrNull() ?: 0
+                            if (settingsImported > 0) {
+                                stringResource(Res.string.mulic_drive_sync_summary_with_settings, total, imported, settingsImported)
+                            } else {
+                                stringResource(Res.string.mulic_drive_sync_summary, total, imported)
+                            }
+                        }
                         summaryParts.size == 2 -> {
                             val total = summaryParts[0].toIntOrNull() ?: 0
                             val imported = summaryParts[1].toIntOrNull() ?: 0
@@ -188,12 +196,7 @@ internal fun MulicDesktopCloudSyncSection(
                                 MulicDesktopDriveSyncManager
                                     .syncNow(database)
                                     .onSuccess { outcome ->
-                                        statusMessage =
-                                            getString(
-                                                Res.string.mulic_drive_sync_summary,
-                                                outcome.totalMergedEvents,
-                                                outcome.importedLocally,
-                                            )
+                                        statusMessage = formatSyncOutcome(outcome.totalMergedEvents, outcome.importedLocally, outcome.settingsImported)
                                     }.onFailure { error -> statusMessage = error.message }
                             }
                         },
@@ -239,6 +242,30 @@ internal fun MulicDesktopCloudSyncSection(
                         },
                         enabled = !isBusy,
                         onClick = { showRestoreConfirm = true },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text(stringResource(Res.string.mulic_drive_sync_switch_account)) },
+                        description = {
+                            Text(
+                                if (driveState.isConnecting) {
+                                    stringResource(Res.string.mulic_drive_desktop_waiting_browser)
+                                } else {
+                                    stringResource(Res.string.mulic_drive_sync_switch_account_desc)
+                                },
+                            )
+                        },
+                        enabled = configured && !isBusy,
+                        onClick = {
+                            scope.launch {
+                                MulicDesktopDriveSyncManager
+                                    .switchAccount(database)
+                                    .onSuccess { outcome ->
+                                        statusMessage = formatSyncOutcome(outcome.totalMergedEvents, outcome.importedLocally, outcome.settingsImported)
+                                    }.onFailure { error ->
+                                        statusMessage = error.message
+                                    }
+                            }
+                        },
                     ),
                     Material3SettingsItem(
                         title = { Text(stringResource(Res.string.mulic_drive_sync_disconnect)) },
@@ -288,3 +315,23 @@ internal fun MulicDesktopCloudSyncSection(
         Text(text = message, color = colorScheme.onSurfaceVariant)
     }
 }
+
+private suspend fun formatSyncOutcome(
+    totalMergedEvents: Int,
+    importedLocally: Int,
+    settingsImported: Int,
+): String =
+    if (settingsImported > 0) {
+        getString(
+            Res.string.mulic_drive_sync_summary_with_settings,
+            totalMergedEvents,
+            importedLocally,
+            settingsImported,
+        )
+    } else {
+        getString(
+            Res.string.mulic_drive_sync_summary,
+            totalMergedEvents,
+            importedLocally,
+        )
+    }
