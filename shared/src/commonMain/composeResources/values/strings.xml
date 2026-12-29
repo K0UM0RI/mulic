@@ -6376,4 +6376,19 @@
     <string name="mulic_about_upstream_contributors">Metrolist contributors</string>
     <string name="mulic_about_privacy_policy">Privacy policy</string>
     <string name="mulic_about_terms">Terms of service</string>
+    <string name="display_profiles_title">Display profiles</string>
+    <string name="display_profiles_description">Save and switch between appearance, player, and mini player presets.</string>
+    <string name="display_profiles_empty">No display profiles saved yet.</string>
+    <string name="display_profiles_save_current">Save current</string>
+    <string name="display_profiles_save_title">Save display profile</string>
+    <string name="display_profiles_rename">Rename</string>
+    <string name="display_profiles_rename_title">Rename display profile</string>
+    <string name="display_profiles_name_label">Profile name</string>
+    <string name="display_profiles_active">Active</string>
+    <string name="display_profiles_modified">Active (modified)</string>
+    <string name="display_profiles_update_current">Update with current</string>
+    <string name="display_profiles_delete_title">Delete display profile</string>
+    <!-- Translators: %1$s is the name of the display profile to delete. -->
+    <string name="display_profiles_delete_message">Delete "%1$s"? This cannot be undone.</string>
+    <string name="display_profiles_more_options">Profile options</string>
 </resources>
