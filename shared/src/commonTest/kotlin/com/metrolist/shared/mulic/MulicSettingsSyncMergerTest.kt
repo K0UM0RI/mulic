@@ -256,7 +256,7 @@ class MulicSettingsSyncMergerTest {
             """{"id":"p1","name":"Remote Older","snapshot":{"themeMode":"LIGHT"},"updatedAtEpochMs":3000}"""
         val newerWins =
             MulicSettingsSyncMerger.merge(
-                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localNewerProfile]"))),
+                local = PortableSettings(entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localNewerProfile]"))),
                 localTimestamps = mapOf(DisplayProfilesJsonKey to 4_000L),
                 localDeviceId = "dev-a",
                 remote =
@@ -283,7 +283,7 @@ class MulicSettingsSyncMergerTest {
             MulicSyncedSettingEntry(SettingType.STRING, "[$remoteTie]", 5_000L, "dev-z")
         val localLosesTie =
             MulicSettingsSyncMerger.merge(
-                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localTie]"))),
+                local = PortableSettings(entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localTie]"))),
                 localTimestamps = mapOf(DisplayProfilesJsonKey to 5_000L),
                 localDeviceId = "dev-a",
                 remote = MulicSettingsSyncPayload(1, 5_000L, "dev-z", mapOf(DisplayProfilesJsonKey to remoteEntry)),
@@ -293,7 +293,7 @@ class MulicSettingsSyncMergerTest {
 
         val localWinsTie =
             MulicSettingsSyncMerger.merge(
-                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localTie]"))),
+                local = PortableSettings(entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "[$localTie]"))),
                 localTimestamps = mapOf(DisplayProfilesJsonKey to 5_000L),
                 localDeviceId = "dev-zz",
                 remote = MulicSettingsSyncPayload(1, 5_000L, "dev-z", mapOf(DisplayProfilesJsonKey to remoteEntry)),
@@ -350,7 +350,7 @@ class MulicSettingsSyncMergerTest {
             """[{"id":"local-1","name":"Local","snapshot":{"themeMode":"LIGHT"},"updatedAtEpochMs":1000}]"""
         val forwardCompat =
             MulicSettingsSyncMerger.merge(
-                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, validLocal))),
+                local = PortableSettings(entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, validLocal))),
                 localTimestamps = mapOf(DisplayProfilesJsonKey to 1_000L),
                 localDeviceId = "dev-a",
                 remote =
@@ -383,7 +383,7 @@ class MulicSettingsSyncMergerTest {
         val malformedRemote = """{"broken":true}"""
         val guarded =
             MulicSettingsSyncMerger.merge(
-                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, validLocal))),
+                local = PortableSettings(entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, validLocal))),
                 localTimestamps = mapOf(DisplayProfilesJsonKey to 2_000L),
                 localDeviceId = "dev-a",
                 remote =
@@ -404,7 +404,7 @@ class MulicSettingsSyncMergerTest {
 
         val recoverLocal =
             MulicSettingsSyncMerger.merge(
-                local = PortableSettings(listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "corrupt"))),
+                local = PortableSettings(entries = listOf(PortableSetting(DisplayProfilesJsonKey, SettingType.STRING, "corrupt"))),
                 localTimestamps = mapOf(DisplayProfilesJsonKey to 2_000L),
                 localDeviceId = "dev-a",
                 remote =
