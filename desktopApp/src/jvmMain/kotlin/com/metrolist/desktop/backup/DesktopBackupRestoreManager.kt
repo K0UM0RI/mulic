@@ -32,6 +32,7 @@ import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.backup_create_failed
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
@@ -173,7 +174,7 @@ object DesktopBackupRestoreManager {
                     entry = zip.nextEntry
                 }
             }
-            check(foundData) { "Backup does not contain Metrolist data" }
+            check(foundData) { "Backup does not contain ${MulicConfig.APP_NAME} data" }
             val stagedWal = File(restoreDir, "$BACKUP_DATABASE_ENTRY-wal")
             check(!stagedWal.exists() || File(restoreDir, BACKUP_DATABASE_ENTRY).exists()) { "Backup WAL has no database" }
             val portableSettings = File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)

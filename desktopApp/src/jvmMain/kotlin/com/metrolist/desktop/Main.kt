@@ -141,6 +141,7 @@ import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
+import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopNativeCrashRecovery
 import com.metrolist.desktop.utils.DesktopSingleInstance
@@ -218,6 +219,7 @@ import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.window_title_now_playing
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
+import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.network.SystemProxySelector
 import com.metrolist.shared.network.WindowsTrustStore
 import com.metrolist.shared.network.cancelCallsInOfflineMode
@@ -226,6 +228,7 @@ import com.metrolist.shared.remoteapi.RemoteApiHost
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.DisplayProfiles
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
@@ -264,7 +267,6 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.playback.LocalPlaybackController
-import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.ui.utils.LocalSmoothWheelStep
@@ -403,7 +405,6 @@ private fun DesktopWindowScope.AppContent(
             DesktopImageLoader.create(context)
         }
         UpdateArtworkTheme()
-        SupportPrompt()
         val matugenEnabled = Settings.shared.matugenTheme
         LaunchedEffect(matugenEnabled) {
             if (matugenEnabled) MatugenColors.watch()
@@ -806,14 +807,14 @@ private suspend fun startupRuntimeAvailable(): Boolean {
         if (error !is Exception && error !is LinkageError) throw error
         val location = System.getProperty("java.io.tmpdir")
         val message =
-            "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
+            "${MulicConfig.APP_NAME} cannot initialize its native runtime or temporary storage.\n\n" +
                 "Location: $location\n" +
                 "Error: ${error.message ?: error::class.simpleName}\n\n" +
-                "Free disk space or adjust the temporary directory, then restart Metrolist."
+                "Free disk space or adjust the temporary directory, then restart ${MulicConfig.APP_NAME}."
         System.err.println(message)
         error.printStackTrace(System.err)
         withTimeoutOrNull(3_000L) { startup.windowShown.await() }
-        showStartupErrorDialog(message, "Metrolist startup error")
+        showStartupErrorDialog(message, "${MulicConfig.APP_NAME} startup error")
         false
     } finally {
         probe?.let { val _ = runCatching { Files.deleteIfExists(it) } }
@@ -1402,6 +1403,7 @@ private fun runDesktopApp(args: Array<String>) {
         startup.appFrame.await()
         DesktopAutomaticBackupScheduler.start(applicationScope)
         MulicDesktopOfflineHistorySync.start(applicationScope)
+        DisplayProfiles.fontAvailabilityCheck = DesktopFontManager::isAvailable
         MulicDesktopDriveSyncManager.trackSettingsWrites()
         MulicDesktopDriveSyncManager.start(applicationScope, GlobalContext.get().get<MusicDatabase>())
         applicationScope.launch(Dispatchers.IO) {

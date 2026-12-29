@@ -19,6 +19,7 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -778,7 +779,7 @@ internal class DesktopVideoLifecycle(
         val syncStr = "${stats.avSyncOffsetMs} ms (PTS: ${stats.videoPtsMs} ms, Audio: ${stats.audioClockMs} ms)"
 
         val sb = StringBuilder()
-        sb.appendLine("=== Metrolist Video Stats for Nerds ===")
+        sb.appendLine("=== ${MulicConfig.APP_NAME} Video Stats for Nerds ===")
         sb.appendLine("Video ID: ${stats.videoId.ifBlank { "N/A" }}")
         sb.appendLine("Track: ${track?.title ?: "Unknown"} - $artistNames")
         if (stats.counterpartSource.isNotBlank()) {
