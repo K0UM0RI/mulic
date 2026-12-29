@@ -157,10 +157,9 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.CompactPlayerTransportControls
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
-import com.metrolist.shared.mulic.MulicFeatures
-import com.metrolist.shared.mulic.MulicPlayerTransportControls
 import com.metrolist.shared.ui.components.PlayerGroupToggleButton
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -646,6 +645,34 @@ internal fun TabletPlayerContent(
                                             onLongSkipPrevious = transport::skipToPreviousTrack,
                                             onLongSkipNext = transport::skipToNextTrack,
                                             sideButtonColor = playerAccentContentColor(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    } else if (Settings.shared.compactPlayerControls) {
+                                        CompactPlayerTransportControls(
+                                            isPlaying = isPlaying,
+                                            isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
+                                            isLiked = isLiked,
+                                            onToggleLike = {
+                                                hapticManager.toggle(!isLiked)
+                                                onToggleLike()
+                                            },
+                                            onSkipPrevious = transport::skipPrevious,
+                                            onTogglePlay = transport::togglePlay,
+                                            onSkipNext = transport::skipNext,
+                                            onAddToPlaylist =
+                                                onAddToPlaylist?.let { action ->
+                                                    {
+                                                        hapticManager.perform(HapticEvent.PRESS)
+                                                        action()
+                                                    }
+                                                },
+                                            onLongSkipPrevious = transport::skipToPreviousTrack,
+                                            onLongSkipNext = transport::skipToNextTrack,
+                                            iconTint = textBackgroundColor,
+                                            playContainerColor = playerAccentContainerColor(),
+                                            playContentColor = playerOnAccentContentColor(),
+                                            playPauseFocusRequester = playPauseFocusRequester,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     } else {
@@ -1884,8 +1911,8 @@ internal fun LandscapePlayerContent(
                                         }
 
                                         else -> {
-                                            if (MulicFeatures.SPOTIFY_LAYOUT && !isTv) {
-                                                MulicPlayerTransportControls(
+                                            if (Settings.shared.compactPlayerControls && !isTv) {
+                                                CompactPlayerTransportControls(
                                                     isPlaying = isPlaying,
                                                     isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                                     showLoadingIndicator = !(showTopVideoSwitch && isVideoModeResolving),

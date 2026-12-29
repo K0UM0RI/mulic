@@ -1,4 +1,9 @@
-package com.metrolist.shared.mulic
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -12,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -38,12 +44,12 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Compact 5-button transport row matching Mulic's reference proportions:
+ * Compact 5-button transport row:
  * Like (24dp) · Previous (28dp) · Play/Pause circle (64dp / 32dp icon) · Next (28dp) · Add to playlist (24dp).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun MulicPlayerTransportControls(
+fun CompactPlayerTransportControls(
     isPlaying: Boolean,
     isLoading: Boolean,
     isLiked: Boolean,

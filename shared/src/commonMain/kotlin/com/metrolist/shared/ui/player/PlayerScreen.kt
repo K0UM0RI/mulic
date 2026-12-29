@@ -219,6 +219,7 @@ import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
+import com.metrolist.shared.ui.components.CompactPlayerTransportControls
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -227,8 +228,6 @@ import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
 import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import com.metrolist.shared.ui.components.LocalPlayerBackdropIsDark
 import com.metrolist.shared.ui.components.LocalPlayerControlBlendMode
-import com.metrolist.shared.mulic.MulicFeatures
-import com.metrolist.shared.mulic.MulicPlayerTransportControls
 import com.metrolist.shared.ui.components.PlayerControlColors
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -3311,8 +3310,8 @@ fun PlayerScreen(
                                                 }
 
                                                 PlayerType.MODERN -> {
-                                                    if (MulicFeatures.SPOTIFY_LAYOUT) {
-                                                        MulicPlayerTransportControls(
+                                                    if (Settings.shared.compactPlayerControls) {
+                                                        CompactPlayerTransportControls(
                                                             isPlaying = isPlaying,
                                                             isLoading = isPlayerLoading && contentActive,
                                                             showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
