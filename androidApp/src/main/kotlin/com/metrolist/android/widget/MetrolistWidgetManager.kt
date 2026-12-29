@@ -27,6 +27,8 @@ import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.toBitmap
 import com.metrolist.android.R
+import com.metrolist.android.mulic.MulicMiniWidgetReceiver
+import com.metrolist.android.mulic.createMulicMiniWidget
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.theme.extractThemeColor
 import kotlinx.coroutines.CancellationException
@@ -134,6 +136,7 @@ class MetrolistWidgetManager(
         val manager = getAppWidgetManager() ?: return false
         val hasPlayback =
             manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)).isNotEmpty() ||
+                manager.getAppWidgetIds(ComponentName(context, MulicMiniWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java)).isNotEmpty()
@@ -245,6 +248,11 @@ class MetrolistWidgetManager(
             val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
             val expressiveWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java))
             val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
+            updateMulicMiniWidgets(
+                appWidgetManager.getAppWidgetIds(ComponentName(context, MulicMiniWidgetReceiver::class.java)),
+                lastWidgetState,
+                controls,
+            )
             musicWidgetViews.keys.retainAll(musicWidgetIds.toSet())
             if (musicWidgetIds.isNotEmpty() || expressiveWidgetIds.isNotEmpty() || turntableWidgetIds.isNotEmpty()) {
                 val albumArt = getCachedAlbumArt(artworkUri)
@@ -340,6 +348,34 @@ class MetrolistWidgetManager(
                 updateMusicWidgets(appWidgetIds, idleWidgetState())
             }
         }
+
+    suspend fun updateIdleMulicMiniWidgets(appWidgetIds: IntArray) =
+        updateMutex.withLock {
+            if (appWidgetIds.isEmpty() || MusicService.isRunning) return@withLock
+            withContext(Dispatchers.IO) {
+                updateMulicMiniWidgets(appWidgetIds, idleWidgetState(), WidgetControls())
+            }
+        }
+
+    private suspend fun updateMulicMiniWidgets(
+        appWidgetIds: IntArray,
+        state: WidgetState,
+        controls: WidgetControls,
+    ) {
+        if (appWidgetIds.isEmpty()) return
+        val appWidgetManager = getAppWidgetManager() ?: return
+        val albumArt = getCachedAlbumArt(state.artworkUri)
+        val schemes = resolveSchemesForArtwork(albumArt)
+        val artwork = getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon
+        appWidgetIds.forEach { widgetId ->
+            val options = appWidgetManager.getAppWidgetOptions(widgetId)
+            safeUpdateAppWidget(
+                appWidgetManager,
+                widgetId,
+                createMulicMiniWidget(context, options, state, artwork, controls, schemes),
+            )
+        }
+    }
 
     suspend fun updateIdleExpressiveWidgets(appWidgetIds: IntArray) =
         updateMutex.withLock {

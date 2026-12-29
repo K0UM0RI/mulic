@@ -39,6 +39,7 @@ import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.mulic.MulicDriveStatsSyncManager
 import com.metrolist.android.mulic.MulicDriveStatsSyncWorker
+import com.metrolist.android.mulic.MulicMiniWidgetReceiver
 import com.metrolist.android.mulic.MulicOfflineHistorySyncWorker
 import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
@@ -270,6 +271,7 @@ class App :
         val manager = AppWidgetManager.getInstance(this) ?: return
         listOf(
             MusicWidgetReceiver::class.java,
+            MulicMiniWidgetReceiver::class.java,
             ExpressiveWidgetReceiver::class.java,
             PlaylistWidgetReceiver::class.java,
             TurntableWidgetReceiver::class.java,
