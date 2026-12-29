@@ -124,6 +124,7 @@ import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.CompactPlayerTransportControls
 import com.metrolist.shared.ui.components.DesktopPlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -1086,6 +1087,33 @@ private fun StandardBottomPlayerControls(
                                 when {
                                     isMedium -> 260.dp
                                     else -> 320.dp
+                                },
+                        ),
+                )
+            } else if (Settings.shared.compactPlayerControls) {
+                val currentTrack = PlayerState.currentTrack
+                val isLiked = currentTrack?.let { SongLikeState.isLikedAsState(it.id) } == true
+                CompactPlayerTransportControls(
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    isLiked = isLiked,
+                    onToggleLike = { currentTrack?.let { PlayerState.toggleLike(it) } },
+                    onSkipPrevious = onSkipPrevious,
+                    onTogglePlay = { PlayerState.togglePlay() },
+                    onSkipNext = { PlayerState.skipNext() },
+                    onAddToPlaylist =
+                        currentTrack?.let { song ->
+                            { PlayerState.showAddToPlaylistSong = song }
+                        },
+                    iconTint = colorScheme.onSurfaceVariant,
+                    playContainerColor = colorScheme.primaryContainer,
+                    playContentColor = colorScheme.onPrimaryContainer,
+                    modifier =
+                        Modifier.widthIn(
+                            max =
+                                when {
+                                    isMedium -> 220.dp
+                                    else -> 280.dp
                                 },
                         ),
                 )

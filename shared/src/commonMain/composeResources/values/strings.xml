@@ -6330,6 +6330,13 @@
     <string name="mulic_sleep_preset_minutes" translatable="false">%1$dm</string>
     <string name="mulic_sleep_preset_hours" translatable="false">%1$dh</string>
     <string name="mulic_offline_mode_toggle">Toggle offline mode</string>
+    <string name="mulic_tray_offline_mode_on">Offline mode: On</string>
+    <string name="mulic_tray_offline_mode_off">Offline mode: Off</string>
+    <string name="mulic_tray_quit">Quit Mulic</string>
+    <string name="mulic_launch_at_startup">Launch at Windows startup</string>
+    <string name="mulic_launch_at_startup_desc">Automatically start Mulic when you sign in to Windows</string>
+    <string name="mulic_launch_minimized_to_tray">Start minimized to tray</string>
+    <string name="mulic_launch_minimized_to_tray_desc">Keep Mulic hidden in the system tray when starting automatically</string>
     <string name="mulic_offline_yt_history_title">Offline YouTube History</string>
     <string name="mulic_offline_yt_history_desc">Queue offline plays and replay them to YouTube Music when online for Recap and recommendations.</string>
     <string name="mulic_offline_yt_history_toggle">Queue offline listens</string>
