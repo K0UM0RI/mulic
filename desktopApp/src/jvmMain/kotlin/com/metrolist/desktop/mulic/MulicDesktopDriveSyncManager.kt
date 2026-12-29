@@ -2,6 +2,8 @@ package com.metrolist.desktop.mulic
 
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.DesktopFontManager
+import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.mulic_drive_restore_none
@@ -580,9 +582,18 @@ object MulicDesktopDriveSyncManager {
                 }
             }
 
+            val toApply =
+                mergeResult.toApplyLocally.filterNot { setting ->
+                    if (setting.key == "appFont") {
+                        val option = FontOption.entries.firstOrNull { it.name == setting.value }
+                        option != null && !DesktopFontManager.isAvailable(option)
+                    } else {
+                        false
+                    }
+                }
             val appliedCount =
-                if (mergeResult.toApplyLocally.isNotEmpty()) {
-                    Settings.shared.importSyncSettings(mergeResult.toApplyLocally)
+                if (toApply.isNotEmpty()) {
+                    Settings.shared.importSyncSettings(toApply)
                 } else {
                     0
                 }

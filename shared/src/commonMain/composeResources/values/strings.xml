@@ -6367,6 +6367,8 @@
     <string name="mulic_drive_backup_last">Last Drive backup: %1$s</string>
     <string name="mulic_drive_backup_uploading">Uploading backup to Google Drive…</string>
     <string name="mulic_drive_backup_success">Full backup uploaded to Google Drive</string>
+    <string name="mulic_drive_backup_auto">Auto-backup to Google Drive</string>
+    <string name="mulic_drive_backup_auto_desc">Automatically upload scheduled local backups to Google Drive when connected.</string>
     <string name="mulic_drive_restore_now">Restore from Google Drive</string>
     <string name="mulic_drive_restore_now_desc">Download and restore your latest full backup from Google Drive.</string>
     <string name="mulic_drive_restore_none">No Google Drive backup found yet.</string>
@@ -6413,6 +6415,5 @@
     <!-- Translators: %1$s is the name of the display profile to delete. -->
     <string name="display_profiles_delete_message">Delete "%1$s"? This cannot be undone.</string>
     <string name="display_profiles_more_options">Profile options</string>
-    <string name="mulic_tray_quit">Quit Mulic</string>
     <string name="mulic_menu_about">About Mulic</string>
 </resources>

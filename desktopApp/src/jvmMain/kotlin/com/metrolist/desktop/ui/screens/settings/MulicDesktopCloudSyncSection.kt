@@ -17,6 +17,8 @@ import com.metrolist.desktop.mulic.MulicDesktopDriveSyncManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.mulic_drive_backup_auto
+import com.metrolist.shared.generated.resources.mulic_drive_backup_auto_desc
 import com.metrolist.shared.generated.resources.mulic_drive_backup_last
 import com.metrolist.shared.generated.resources.mulic_drive_backup_now
 import com.metrolist.shared.generated.resources.mulic_drive_backup_now_desc
@@ -228,6 +230,12 @@ internal fun MulicDesktopCloudSyncSection(
                                     .onFailure { error -> statusMessage = error.message }
                             }
                         },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text(stringResource(Res.string.mulic_drive_backup_auto)) },
+                        description = { Text(stringResource(Res.string.mulic_drive_backup_auto_desc)) },
+                        trailingContent = { SettingsSwitch(settings.autoDriveBackupEnabled) },
+                        onClick = { settings.autoDriveBackupEnabled = !settings.autoDriveBackupEnabled },
                     ),
                     Material3SettingsItem(
                         title = { Text(stringResource(Res.string.mulic_drive_restore_now)) },
