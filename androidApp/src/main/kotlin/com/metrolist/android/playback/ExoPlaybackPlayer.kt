@@ -1272,7 +1272,7 @@ class ExoPlaybackPlayer(
                         val urgentBackgroundCheck =
                             !visible &&
                                 (
-                                    sleeping ||
+                                    (sleeping && offloadSleepStallTracker.needsUrgentCheck) ||
                                         positionMs < NEXT_TRACK_PRELOAD_DELAY_MS + 1_000L ||
                                         (
                                             currentResource?.let(TokenlessStreamRenewal::needsRenewal) == true &&
