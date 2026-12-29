@@ -1,4 +1,4 @@
-package com.metrolist.android.mulic
+package com.metrolist.android.mulic.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -10,7 +10,7 @@ import com.metrolist.android.widget.refreshPlayerWidgets
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-class MulicMiniWidgetReceiver :
+abstract class MulicWidgetReceiver :
     AppWidgetProvider(),
     KoinComponent {
     private val widgetManager: MetrolistWidgetManager by inject()
@@ -25,7 +25,7 @@ class MulicMiniWidgetReceiver :
         appWidgetIds: IntArray,
     ) {
         InstalledWidgetCache.invalidate()
-        refresh(context, appWidgetIds)
+        refresh(context)
     }
 
     override fun onDeleted(
@@ -38,10 +38,9 @@ class MulicMiniWidgetReceiver :
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         newOptions: Bundle,
-    ) = refresh(context, intArrayOf(appWidgetId))
+    ) = refresh(context)
 
-    private fun refresh(
-        context: Context,
-        appWidgetIds: IntArray,
-    ) = refreshPlayerWidgets(context, "mini player") { widgetManager.updateIdleMulicMiniWidgets(appWidgetIds) }
+    private fun refresh(context: Context) = refreshPlayerWidgets(context, "Mulic") { widgetManager.updateIdleMulicWidgets() }
 }
+
+class MulicMiniWidgetReceiver : MulicWidgetReceiver()

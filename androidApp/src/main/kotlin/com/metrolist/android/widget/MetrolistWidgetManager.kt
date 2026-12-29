@@ -27,8 +27,8 @@ import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.toBitmap
 import com.metrolist.android.R
-import com.metrolist.android.mulic.MulicMiniWidgetReceiver
-import com.metrolist.android.mulic.createMulicMiniWidget
+import com.metrolist.android.mulic.widget.MULIC_WIDGET_ARTWORK_PX
+import com.metrolist.android.mulic.widget.MulicWidgetRenderer
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.theme.extractThemeColor
 import kotlinx.coroutines.CancellationException
@@ -95,6 +95,7 @@ class MetrolistWidgetManager(
     private val imageLoader: ImageLoader,
 ) {
     private val updateMutex = Mutex()
+    private val mulicWidgets = MulicWidgetRenderer(context) { loadAlbumArt(it, MULIC_WIDGET_ARTWORK_PX) }
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
     private var cachedCookie12Art: Bitmap? = null
@@ -135,8 +136,8 @@ class MetrolistWidgetManager(
         val expectedGeneration = InstalledWidgetCache.generation
         val manager = getAppWidgetManager() ?: return false
         val hasPlayback =
-            manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)).isNotEmpty() ||
-                manager.getAppWidgetIds(ComponentName(context, MulicMiniWidgetReceiver::class.java)).isNotEmpty() ||
+            mulicWidgets.hasInstalled(manager) ||
+                manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java)).isNotEmpty() ||
                 manager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java)).isNotEmpty()
@@ -245,14 +246,10 @@ class MetrolistWidgetManager(
             val (title, artist, artworkUri, _, isLiked, duration, currentPosition) = lastWidgetState
             val controls = lastControls
             val appWidgetManager = getAppWidgetManager() ?: return@withContext
+            mulicWidgets.update(appWidgetManager, lastWidgetState, controls)
             val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
             val expressiveWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java))
             val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
-            updateMulicMiniWidgets(
-                appWidgetManager.getAppWidgetIds(ComponentName(context, MulicMiniWidgetReceiver::class.java)),
-                lastWidgetState,
-                controls,
-            )
             musicWidgetViews.keys.retainAll(musicWidgetIds.toSet())
             if (musicWidgetIds.isNotEmpty() || expressiveWidgetIds.isNotEmpty() || turntableWidgetIds.isNotEmpty()) {
                 val albumArt = getCachedAlbumArt(artworkUri)
@@ -349,33 +346,13 @@ class MetrolistWidgetManager(
             }
         }
 
-    suspend fun updateIdleMulicMiniWidgets(appWidgetIds: IntArray) =
+    suspend fun updateIdleMulicWidgets() =
         updateMutex.withLock {
-            if (appWidgetIds.isEmpty() || MusicService.isRunning) return@withLock
+            if (MusicService.isRunning) return@withLock
             withContext(Dispatchers.IO) {
-                updateMulicMiniWidgets(appWidgetIds, idleWidgetState(), WidgetControls())
+                getAppWidgetManager()?.let { mulicWidgets.update(it, idleWidgetState(), WidgetControls()) }
             }
         }
-
-    private suspend fun updateMulicMiniWidgets(
-        appWidgetIds: IntArray,
-        state: WidgetState,
-        controls: WidgetControls,
-    ) {
-        if (appWidgetIds.isEmpty()) return
-        val appWidgetManager = getAppWidgetManager() ?: return
-        val albumArt = getCachedAlbumArt(state.artworkUri)
-        val schemes = resolveSchemesForArtwork(albumArt)
-        val artwork = getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon
-        appWidgetIds.forEach { widgetId ->
-            val options = appWidgetManager.getAppWidgetOptions(widgetId)
-            safeUpdateAppWidget(
-                appWidgetManager,
-                widgetId,
-                createMulicMiniWidget(context, options, state, artwork, controls, schemes),
-            )
-        }
-    }
 
     suspend fun updateIdleExpressiveWidgets(appWidgetIds: IntArray) =
         updateMutex.withLock {

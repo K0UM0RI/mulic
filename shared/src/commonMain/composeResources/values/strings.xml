@@ -3624,7 +3624,7 @@
     <!-- Translators: Label for the mini player widget in the Android home-screen widget picker. -->
     <string name="mulic_mini_widget">Mini player</string>
     <!-- Translators: Supporting text beneath the mini player widget in the Android home-screen widget picker. -->
-    <string name="mulic_mini_widget_description">The app's mini player on your home screen</string>
+    <string name="mulic_mini_widget_description">One-row player that works at any width</string>
     <!-- Translators: Label for the expressive pill-and-controls widget in the Android home-screen widget picker. -->
     <string name="widget_expressive_player">Expressive player</string>
     <!-- Translators: Supporting text beneath the expressive pill-and-controls widget in the Android home-screen widget picker. -->

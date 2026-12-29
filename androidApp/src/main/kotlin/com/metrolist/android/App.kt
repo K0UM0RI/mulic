@@ -39,8 +39,8 @@ import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.mulic.MulicDriveStatsSyncManager
 import com.metrolist.android.mulic.MulicDriveStatsSyncWorker
-import com.metrolist.android.mulic.MulicMiniWidgetReceiver
 import com.metrolist.android.mulic.MulicOfflineHistorySyncWorker
+import com.metrolist.android.mulic.widget.MulicWidget
 import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
 import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
@@ -271,7 +271,7 @@ class App :
         val manager = AppWidgetManager.getInstance(this) ?: return
         listOf(
             MusicWidgetReceiver::class.java,
-            MulicMiniWidgetReceiver::class.java,
+            *MulicWidget.entries.map { it.receiver }.toTypedArray(),
             ExpressiveWidgetReceiver::class.java,
             PlaylistWidgetReceiver::class.java,
             TurntableWidgetReceiver::class.java,

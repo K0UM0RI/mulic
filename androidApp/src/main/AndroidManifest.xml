@@ -372,7 +372,7 @@
             android:exported="false" />
 
         <receiver
-            android:name="com.metrolist.android.mulic.MulicMiniWidgetReceiver"
+            android:name="com.metrolist.android.mulic.widget.MulicMiniWidgetReceiver"
             android:exported="true"
             android:label="@string/mulic_mini_widget">
             <intent-filter>
