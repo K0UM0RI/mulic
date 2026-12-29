@@ -72,11 +72,11 @@ internal fun renderMiniWidget(
             }
         setTextViewText(R.id.mulic_mini_title, header)
 
-        bindShuffle(context, R.id.mulic_mini_shuffle, R.id.mulic_mini_shuffle_icon, frame.controls, tintColors = false)
+        bindShuffle(context, R.id.mulic_mini_shuffle, R.id.mulic_mini_shuffle_icon, frame.controls)
         bindPrevious(context, R.id.mulic_mini_previous, R.id.mulic_mini_previous_icon, frame.controls)
         bindPlayPause(context, R.id.mulic_mini_play, R.id.mulic_mini_play_icon, frame.controls)
         bindNext(context, R.id.mulic_mini_next, R.id.mulic_mini_next_icon, frame.controls)
-        bindLike(context, R.id.mulic_mini_like, R.id.mulic_mini_like_icon, frame.controls, frame.state.isLiked, tintColors = false)
+        bindLike(context, R.id.mulic_mini_like, R.id.mulic_mini_like_icon, frame.controls, frame.state.isLiked)
 
         val schemes = frame.schemes
         setWidgetTint(context, R.id.mulic_mini_surface_background, schemes, ::widgetSurfaceRole)
