@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MulicStatsSyncMergerTest {
@@ -152,5 +153,42 @@ class MulicStatsSyncMergerTest {
         val encoded = MulicStatsSyncMerger.encodePayload(payload)
         val decoded = MulicStatsSyncMerger.decodePayload(encoded)
         assertEquals(payload, decoded)
+    }
+
+    @Test
+    fun foldMergesDuplicateRemotePayloadsOldestToNewest() {
+        assertNull(MulicStatsSyncMerger.mergeRemotePayloads(emptyList()))
+
+        val s1 = event("s1", 10_000L)
+        val s2Old = event("s2", 20_000L, album = null, playTimeMs = 45_000L)
+        val s2New = event("s2", 20_200L, album = "Album B", playTimeMs = 90_000L)
+        val s3 = event("s3", 30_000L)
+        val s4 = event("s4", 40_000L)
+
+        val older =
+            MulicStatsSyncPayload(
+                schemaVersion = 1,
+                updatedAtEpochMs = 1_000L,
+                deviceId = "android-1",
+                events = listOf(s1, s2Old),
+                deletedKeys = setOf(s3.syncKey),
+            )
+        val newer =
+            MulicStatsSyncPayload(
+                schemaVersion = 1,
+                updatedAtEpochMs = 2_000L,
+                deviceId = "desktop-1",
+                events = listOf(s2New, s3, s4),
+                deletedKeys = setOf(s1.syncKey),
+            )
+
+        val combined = MulicStatsSyncMerger.mergeRemotePayloads(listOf(older, newer))!!
+        assertEquals(listOf("s4", "s2"), combined.events.map { it.songId })
+        assertEquals(setOf(s1.syncKey, s3.syncKey), combined.deletedKeys)
+        assertEquals(2_000L, combined.updatedAtEpochMs)
+        assertEquals("desktop-1", combined.deviceId)
+        val mergedS2 = combined.events.first { it.songId == "s2" }
+        assertEquals("Album B", mergedS2.album)
+        assertEquals(90_000L, mergedS2.playTimeMs)
     }
 }

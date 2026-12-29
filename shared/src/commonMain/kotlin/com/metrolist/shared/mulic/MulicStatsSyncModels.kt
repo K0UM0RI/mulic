@@ -128,6 +128,30 @@ object MulicStatsSyncMerger {
         )
     }
 
+    /**
+     * Fold-merges multiple same-name remote stats payloads ordered oldest to newest,
+     * preserving the union of events and deletion tombstones.
+     */
+    fun mergeRemotePayloads(payloads: List<MulicStatsSyncPayload>): MulicStatsSyncPayload? {
+        if (payloads.isEmpty()) return null
+        return payloads.reduce { acc, next ->
+            val merged =
+                merge(
+                    local = acc.events,
+                    remote = next.events,
+                    localDeletedKeys = acc.deletedKeys,
+                    remoteDeletedKeys = next.deletedKeys,
+                )
+            MulicStatsSyncPayload(
+                schemaVersion = SCHEMA_VERSION,
+                updatedAtEpochMs = maxOf(acc.updatedAtEpochMs, next.updatedAtEpochMs),
+                deviceId = if (next.updatedAtEpochMs >= acc.updatedAtEpochMs) next.deviceId else acc.deviceId,
+                events = merged.mergedEvents,
+                deletedKeys = merged.deletedKeys,
+            )
+        }
+    }
+
     private fun mergeEvent(
         primary: MulicSyncedPlayEvent,
         secondary: MulicSyncedPlayEvent,

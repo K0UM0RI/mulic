@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.auth.WebView2UnavailableException
 import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.mulic.MulicDesktopDrivePrefs
 import com.metrolist.desktop.ui.DesktopDensityProvider
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
@@ -116,6 +117,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
+import java.net.URLEncoder
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -360,7 +362,13 @@ private fun WindowsAccountContent(
                 }
             },
             onUseTokenLogin = onUseTokenLogin,
-            loginUrl = loginUrl,
+            loginUrl =
+                loginUrl
+                    ?: if (isSwitchingChannel || helperLaunchedFromPicker) {
+                        null
+                    } else {
+                        googleServiceLoginUrlOrNull(MulicDesktopDrivePrefs.connectedEmail)
+                    },
         )
         return
     }
@@ -640,7 +648,8 @@ private fun WebViewContent(
         if (isSwitchingChannel) {
             "https://music.youtube.com"
         } else {
-            "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
+            googleServiceLoginUrlOrNull(MulicDesktopDrivePrefs.connectedEmail)
+                ?: "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
         }
     val browser =
         rememberDesktopBrowser(
@@ -965,6 +974,14 @@ private const val LOGIN_WEBVIEW_INIT_SCRIPT =
         }
     }, true);
     """
+
+private fun googleServiceLoginUrlOrNull(prefillEmail: String?): String? =
+    prefillEmail
+        ?.trim()
+        ?.takeIf(String::isNotEmpty)
+        ?.let { email ->
+            "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com&Email=${URLEncoder.encode(email, Charsets.UTF_8)}"
+        }
 
 internal fun isYouTubeMusicUrl(url: String?): Boolean =
     url == "https://music.youtube.com" || url?.startsWith("https://music.youtube.com/") == true

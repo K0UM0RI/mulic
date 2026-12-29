@@ -66,7 +66,7 @@ internal object MulicDesktopDriveAuth {
 
     fun isConfigured(): Boolean = clientId().isNotBlank() && clientSecret().isNotBlank()
 
-    suspend fun signInWithBrowser(): String =
+    suspend fun signInWithBrowser(selectAccount: Boolean = false): String =
         withContext(Dispatchers.IO) {
             val id = clientId()
             val secret = clientSecret()
@@ -90,7 +90,7 @@ internal object MulicDesktopDriveAuth {
                         append("&response_type=code")
                         append("&scope=").append(urlEncode(scope))
                         append("&access_type=offline")
-                        append("&prompt=consent")
+                        append("&prompt=").append(urlEncode(if (selectAccount) "select_account consent" else "consent"))
                         append("&state=").append(urlEncode(state))
                         append("&code_challenge=").append(urlEncode(challenge))
                         append("&code_challenge_method=S256")
@@ -119,7 +119,7 @@ internal object MulicDesktopDriveAuth {
                         ?: throw IOException("Google did not return an access token.")
                 val refreshToken =
                     tokenResponse.refreshToken?.takeIf(String::isNotBlank)
-                        ?: MulicDesktopDrivePrefs.refreshToken
+                        ?: (if (selectAccount) null else MulicDesktopDrivePrefs.refreshToken)
                         ?: throw IOException("Google did not return a refresh token. Please try connecting again.")
 
                 cachedAccessToken = accessToken
