@@ -65,6 +65,7 @@ class AutomaticBackupWorker(
                     .backup(destination)
                     .getOrThrow()
             }
+        backupResult.exceptionOrNull()?.let { if (it is CancellationException) throw it }
         if (backupResult.isFailure) return Result.retry()
 
         settings.autoBackupLastSuccessEpochMillis = System.currentTimeMillis()
