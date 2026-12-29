@@ -110,7 +110,6 @@ import com.metrolist.shared.model.isSystemPlaylist
 import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.model.thumbnailAspectRatio
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -825,7 +824,7 @@ private fun LibraryHeader(
             }
 
             else -> {
-                if (MulicFeatures.SPOTIFY_LAYOUT) {
+                if (Settings.shared.playlistsFirstLibraryFilters) {
                     listOfNotNull(
                         LibraryFilter.PLAYLISTS,
                         LibraryFilter.DOWNLOADED,

@@ -36,7 +36,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.ArtistTiny
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenHomeItems
 import com.metrolist.shared.settings.HiddenLibraryItemKey
@@ -65,14 +64,12 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             switch("pauseListenHistory", stringResource(Res.string.pause_listen_history), checked = settings.pauseListenHistory) {
                 settings.pauseListenHistory = it
             }
-            if (!MulicFeatures.MINIMAL_SETTINGS) {
-                switch(
-                    id = "historyPlaylists",
-                    title = stringResource(Res.string.settings_history_playlists),
-                    description = stringResource(Res.string.settings_history_playlists_desc),
-                    checked = settings.historyPlaylistsEnabled,
-                ) { settings.historyPlaylistsEnabled = it }
-            }
+            switch(
+                id = "historyPlaylists",
+                title = stringResource(Res.string.settings_history_playlists),
+                description = stringResource(Res.string.settings_history_playlists_desc),
+                checked = settings.historyPlaylistsEnabled,
+            ) { settings.historyPlaylistsEnabled = it }
             switch(
                 id = "queueOfflineHistory",
                 title = stringResource(Res.string.queue_youtube_history_when_offline),
@@ -87,7 +84,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                 enabled = !settings.pauseListenHistory,
                 checked = settings.queueYouTubeHistoryWhenOffline,
             ) { settings.queueYouTubeHistoryWhenOffline = it }
-            if (!MulicFeatures.MINIMAL_SETTINGS && !settings.pauseListenHistory) {
+            if (!settings.pauseListenHistory) {
                 inlineSlider(
                     id = "historyDuration",
                     title = stringResource(Res.string.history_duration),
@@ -102,13 +99,11 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             switch("pauseSearchHistory", stringResource(Res.string.pause_search_history), checked = settings.pauseSearchHistory) {
                 settings.pauseSearchHistory = it
             }
-            if (!MulicFeatures.MINIMAL_SETTINGS) {
-                switch(
-                    id = "hideRecentSearches",
-                    title = stringResource(Res.string.hide_recent_searches),
-                    checked = settings.hideRecentSearches,
-                ) { settings.hideRecentSearches = it }
-            }
+            switch(
+                id = "hideRecentSearches",
+                title = stringResource(Res.string.hide_recent_searches),
+                checked = settings.hideRecentSearches,
+            ) { settings.hideRecentSearches = it }
             host.onClearSearchHistory?.let { clearSearchHistory ->
                 action(
                     id = "clearSearchHistory",
@@ -118,7 +113,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                     onClick = clearSearchHistory,
                 )
             }
-            if (!MulicFeatures.MINIMAL_SETTINGS && host.platform != SettingsPlatform.DESKTOP) {
+            if (host.platform != SettingsPlatform.DESKTOP) {
                 switch(
                     id = "blockScreenshots",
                     title =

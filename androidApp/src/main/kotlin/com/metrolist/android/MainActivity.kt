@@ -71,7 +71,6 @@ import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.mulic.CircularWavyProgressIndicator
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playback.playbackAudioQuality
 import com.metrolist.shared.settings.AndroidRefreshRateMode
 import com.metrolist.shared.settings.LibraryFilterType
@@ -249,7 +248,7 @@ class MainActivity : ComponentActivity() {
                 // Applied before setContent; MetrolistApp only follows later changes.
                 GlobalYouTube.applyContentRegion(
                     contentCountry = Settings.shared.contentCountry,
-                    contentLanguage = if (MulicFeatures.ENGLISH_ONLY_UI) "en" else Settings.shared.contentLanguage,
+                    contentLanguage = Settings.shared.contentLanguage,
                     systemLocale = AppLocale.systemLocale(this@MainActivity),
                 )
                 prepareIncomingPlayback()
@@ -297,8 +296,7 @@ class MainActivity : ComponentActivity() {
             Settings.shared.libraryFilter = LibraryFilterType.DEFAULT
         }
         setContent {
-            val refreshRateMode =
-                if (MulicFeatures.MINIMAL_SETTINGS) AndroidRefreshRateMode.SYSTEM else Settings.shared.androidRefreshRateMode
+            val refreshRateMode = Settings.shared.androidRefreshRateMode
             LaunchedEffect(refreshRateMode) {
                 this@MainActivity.applyRefreshRatePreference(refreshRateMode)
             }
@@ -313,8 +311,8 @@ class MainActivity : ComponentActivity() {
                 appearanceDensity(
                     systemDensity = systemDensity,
                     smallestDimensionDp = minOf(windowSize.width, windowSize.height).value,
-                    enableLandscapeScaling = if (MulicFeatures.MINIMAL_SETTINGS) false else Settings.shared.enableLandscapeScaling,
-                    userDensityScale = if (MulicFeatures.MINIMAL_SETTINGS) 1.0f else Settings.shared.densityScaleFactor,
+                    enableLandscapeScaling = Settings.shared.enableLandscapeScaling,
+                    userDensityScale = Settings.shared.densityScaleFactor,
                     availableWidthDp = contentWidth,
                 )
             val systemViewConfiguration = LocalViewConfiguration.current

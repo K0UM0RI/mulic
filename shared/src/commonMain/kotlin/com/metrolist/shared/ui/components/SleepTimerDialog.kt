@@ -97,7 +97,6 @@ import com.metrolist.shared.generated.resources.sleep_timer_minute
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.sleep_timer_separator
 import com.metrolist.shared.generated.resources.start
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
@@ -113,6 +112,7 @@ import org.jetbrains.compose.resources.stringResource
 private enum class SleepTimerQuickStop { EndOfSong, EndOfPlaylist }
 
 private const val MILLIS_PER_MINUTE = 60_000L
+private val SleepTimerPresetMinutes = listOf(5, 15, 30, 45, 60)
 
 @Composable
 fun SleepTimerDialog(
@@ -177,13 +177,13 @@ fun SleepTimerDialog(
                             if (quickStop == null) 1f else 0.38f,
                             MaterialTheme.motionScheme.fastEffectsSpec(),
                         )
-                        if (MulicFeatures.SPOTIFY_LAYOUT) {
+                        if (Settings.shared.sleepTimerPresets) {
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                MulicFeatures.SLEEP_TIMER_PRESET_MINUTES.forEach { presetMinutes ->
+                                SleepTimerPresetMinutes.forEach { presetMinutes ->
                                     val presetLabel =
                                         if (presetMinutes % 60 == 0) {
                                             stringResource(Res.string.mulic_sleep_preset_hours, presetMinutes / 60)

@@ -22,7 +22,6 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import com.metrolist.shared.generated.resources.*
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -263,82 +262,80 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 }
             }
         }
-        if (!MulicFeatures.MINIMAL_SETTINGS) {
-            val songShareLinkChoices =
-                listOf(
-                    SettingsChoice(SongShareLink.YOUTUBE_MUSIC.name, stringResource(Res.string.youtube_music)),
-                    SettingsChoice(SongShareLink.SONG_LINK.name, stringResource(Res.string.song_link)),
-                )
-            group("sharing", stringResource(Res.string.share)) {
-                choice(
-                    id = "songShareLink",
-                    title = stringResource(Res.string.song_share_link),
-                    valueLabel = songShareLinkChoices.firstOrNull { it.id == settings.songShareLink }?.label,
-                    choices = songShareLinkChoices,
-                    selectedChoiceId = settings.songShareLink,
-                    description = stringResource(Res.string.song_share_link_description),
-                ) { settings.songShareLink = it }
-            }
-            group(
-                "autoPlaylists",
-                stringResource(Res.string.appearance_auto_playlists),
-                description = stringResource(Res.string.settings_auto_playlist_summary),
+        val songShareLinkChoices =
+            listOf(
+                SettingsChoice(SongShareLink.YOUTUBE_MUSIC.name, stringResource(Res.string.youtube_music)),
+                SettingsChoice(SongShareLink.SONG_LINK.name, stringResource(Res.string.song_link)),
+            )
+        group("sharing", stringResource(Res.string.share)) {
+            choice(
+                id = "songShareLink",
+                title = stringResource(Res.string.song_share_link),
+                valueLabel = songShareLinkChoices.firstOrNull { it.id == settings.songShareLink }?.label,
+                choices = songShareLinkChoices,
+                selectedChoiceId = settings.songShareLink,
+                description = stringResource(Res.string.song_share_link_description),
+            ) { settings.songShareLink = it }
+        }
+        group(
+            "autoPlaylists",
+            stringResource(Res.string.appearance_auto_playlists),
+            description = stringResource(Res.string.settings_auto_playlist_summary),
+        ) {
+            switch(
+                "showLiked",
+                stringResource(Res.string.appearance_show_liked_playlist),
+                checked = settings.showLikedPlaylist,
             ) {
-                switch(
-                    "showLiked",
-                    stringResource(Res.string.appearance_show_liked_playlist),
-                    checked = settings.showLikedPlaylist,
-                ) {
-                    settings.showLikedPlaylist = it
-                }
-                switch(
-                    "showDownloaded",
-                    stringResource(Res.string.appearance_show_downloaded_playlist),
-                    checked = settings.showDownloadedPlaylist,
-                ) {
-                    settings.showDownloadedPlaylist = it
-                }
-                switch(
-                    "showTop",
-                    stringResource(Res.string.appearance_show_top_playlist),
-                    checked = settings.showTopPlaylist,
-                ) {
-                    settings.showTopPlaylist = it
-                }
-                switch(
-                    "showUploaded",
-                    stringResource(Res.string.appearance_show_uploaded_playlist),
-                    checked = settings.showUploadedPlaylist,
-                ) {
-                    settings.showUploadedPlaylist = it
-                }
-                switch(
-                    "showCached",
-                    stringResource(Res.string.appearance_show_cached_playlist),
-                    checked = settings.showCachedPlaylist,
-                ) {
-                    settings.showCachedPlaylist = it
-                }
+                settings.showLikedPlaylist = it
             }
-            group(
-                id = "homeSections",
-                title = stringResource(Res.string.settings_home_sections),
-                description = stringResource(Res.string.settings_home_sections_description),
+            switch(
+                "showDownloaded",
+                stringResource(Res.string.appearance_show_downloaded_playlist),
+                checked = settings.showDownloadedPlaylist,
             ) {
+                settings.showDownloadedPlaylist = it
+            }
+            switch(
+                "showTop",
+                stringResource(Res.string.appearance_show_top_playlist),
+                checked = settings.showTopPlaylist,
+            ) {
+                settings.showTopPlaylist = it
+            }
+            switch(
+                "showUploaded",
+                stringResource(Res.string.appearance_show_uploaded_playlist),
+                checked = settings.showUploadedPlaylist,
+            ) {
+                settings.showUploadedPlaylist = it
+            }
+            switch(
+                "showCached",
+                stringResource(Res.string.appearance_show_cached_playlist),
+                checked = settings.showCachedPlaylist,
+            ) {
+                settings.showCachedPlaylist = it
+            }
+        }
+        group(
+            id = "homeSections",
+            title = stringResource(Res.string.settings_home_sections),
+            description = stringResource(Res.string.settings_home_sections_description),
+        ) {
+            switch(
+                id = "showOnlySelectedHomeSections",
+                title = stringResource(Res.string.settings_home_sections_selected_only),
+                description = stringResource(Res.string.settings_home_sections_selected_only_description),
+                checked = settings.showOnlySelectedHomeSections,
+            ) { settings.showOnlySelectedHomeSections = it }
+            host.homeSections.forEach { section ->
                 switch(
-                    id = "showOnlySelectedHomeSections",
-                    title = stringResource(Res.string.settings_home_sections_selected_only),
-                    description = stringResource(Res.string.settings_home_sections_selected_only_description),
-                    checked = settings.showOnlySelectedHomeSections,
-                ) { settings.showOnlySelectedHomeSections = it }
-                host.homeSections.forEach { section ->
-                    switch(
-                        id = "homeSection:${section.id}",
-                        title = section.title,
-                        description = section.description,
-                        checked = section.visible,
-                    ) { visible -> host.onHomeSectionVisibilityChanged(section.preferenceKey, visible) }
-                }
+                    id = "homeSection:${section.id}",
+                    title = section.title,
+                    description = section.description,
+                    checked = section.visible,
+                ) { visible -> host.onHomeSectionVisibilityChanged(section.preferenceKey, visible) }
             }
         }
     }

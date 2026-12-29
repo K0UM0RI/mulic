@@ -190,7 +190,6 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
 import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.settings.Settings
@@ -883,7 +882,7 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
 
 @Composable
 private fun OfflineModeButton(colorScheme: ColorScheme) {
-    if (!MulicFeatures.SPOTIFY_LAYOUT) return
+    if (!Settings.shared.showTopBarOfflineToggle) return
     val offlineActive = Settings.shared.offlineMode != OfflineMode.OFF
 
     IconButton(

@@ -92,7 +92,6 @@ import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.settings_updates_available_description
 import com.metrolist.shared.generated.resources.updates_no_updates
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
@@ -356,17 +355,15 @@ fun SettingsScreen(
 
     val availablePages =
         buildSet {
-            if (!MulicFeatures.MINIMAL_SETTINGS) {
-                add(SettingsPageId.FONTS)
-                add(SettingsPageId.PLAYER_STYLE)
-                add(SettingsPageId.PLAYER_ARTWORK)
-                add(SettingsPageId.MINI_PLAYER_STYLE)
-                add(SettingsPageId.LYRICS_SOURCES)
-                add(SettingsPageId.LYRICS_AI_TRANSLATION)
-                add(SettingsPageId.LYRICS_ROMANIZATION)
-                add(SettingsPageId.HIDDEN_HOME_ITEMS)
-                add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
-            }
+            add(SettingsPageId.FONTS)
+            add(SettingsPageId.PLAYER_STYLE)
+            add(SettingsPageId.PLAYER_ARTWORK)
+            add(SettingsPageId.MINI_PLAYER_STYLE)
+            add(SettingsPageId.LYRICS_SOURCES)
+            add(SettingsPageId.LYRICS_AI_TRANSLATION)
+            add(SettingsPageId.LYRICS_ROMANIZATION)
+            add(SettingsPageId.HIDDEN_HOME_ITEMS)
+            add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             add(SettingsPageId.BLOCKED_ARTISTS)
             add(SettingsPageId.BLOCKED_SONGS)
             add(SettingsPageId.STORAGE)
@@ -381,9 +378,7 @@ fun SettingsScreen(
                 add(SettingsPageId.DEVTOOLS)
                 add(SettingsPageId.PLAYBACK_BENCHMARK)
             }
-            if (!MulicFeatures.MINIMAL_SETTINGS) {
-                add(SettingsPageId.ANDROID_AUTO)
-            }
+            add(SettingsPageId.ANDROID_AUTO)
         }
 
     fun openSupportedLinks() {
@@ -469,17 +464,11 @@ fun SettingsScreen(
                         ),
                     hostChoices =
                         buildMap {
-                            if (!MulicFeatures.ENGLISH_ONLY_UI && !MulicFeatures.MINIMAL_SETTINGS) {
-                                put(SettingsHostChoice.CONTENT_LANGUAGE, contentLanguageChoices)
-                            }
+                            put(SettingsHostChoice.CONTENT_LANGUAGE, contentLanguageChoices)
                             put(SettingsHostChoice.CONTENT_COUNTRY, contentCountryChoices)
-                            if (!MulicFeatures.ENGLISH_ONLY_UI) {
-                                put(SettingsHostChoice.APP_LANGUAGE, contentLanguageChoices)
-                            }
+                            put(SettingsHostChoice.APP_LANGUAGE, contentLanguageChoices)
                             put(SettingsHostChoice.LYRICS_TARGET_LANGUAGE, lyricsTargetLanguageChoices)
-                            if (!MulicFeatures.MINIMAL_SETTINGS) {
-                                put(SettingsHostChoice.APP_ICON, appIconChoices)
-                            }
+                            put(SettingsHostChoice.APP_ICON, appIconChoices)
                         },
                     onAppIconClick = {
                         availableAppIcons = getAvailableAppIcons(context)

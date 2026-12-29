@@ -46,12 +46,4 @@ object MulicFeatures {
 
     /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
     const val DRIVE_APPDATA_STATS_SYNC = true
-
-    /** Keep UI locked to English while preserving upstream locale folders on disk for conflict-free merges. */
-    const val ENGLISH_ONLY_UI = true
-
-    /** Hide non-essential settings pages/options and lock requested defaults while preserving upstream code. */
-    const val MINIMAL_SETTINGS = false
-
-    val SLEEP_TIMER_PRESET_MINUTES: List<Int> = listOf(5, 15, 30, 45, 60)
 }

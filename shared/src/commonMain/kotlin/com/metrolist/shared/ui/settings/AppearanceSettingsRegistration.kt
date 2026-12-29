@@ -197,6 +197,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 description = stringResource(Res.string.multiline_song_titles_description),
                 checked = settings.multilineSongTitles,
             ) { settings.multilineSongTitles = it }
+            switch(
+                id = "playlistsFirstLibraryFilters",
+                title = stringResource(Res.string.playlists_first_library_filters),
+                description = stringResource(Res.string.playlists_first_library_filters_description),
+                checked = settings.playlistsFirstLibraryFilters,
+            ) { settings.playlistsFirstLibraryFilters = it }
         }
         if (host.platform == SettingsPlatform.DESKTOP) {
             group("libraryGrid", stringResource(Res.string.library)) {
@@ -312,6 +318,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.forceBottomNavBar,
                     description = stringResource(Res.string.settings_bottom_navigation_summary),
                 ) { settings.forceBottomNavBar = it }
+                switch(
+                    id = "showTopBarOfflineToggle",
+                    title = stringResource(Res.string.show_top_bar_offline_toggle),
+                    description = stringResource(Res.string.show_top_bar_offline_toggle_description),
+                    checked = settings.showTopBarOfflineToggle,
+                ) { settings.showTopBarOfflineToggle = it }
                 host.onEditSidebar?.let { onEditSidebar ->
                     action(
                         id = "editSidebar",
@@ -518,6 +530,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     enabled = !settings.floatingNavBar,
                 ) { settings.slimNavBar = it }
                 switch(
+                    id = "showTopBarOfflineToggle",
+                    title = stringResource(Res.string.show_top_bar_offline_toggle),
+                    description = stringResource(Res.string.show_top_bar_offline_toggle_description),
+                    checked = settings.showTopBarOfflineToggle,
+                ) { settings.showTopBarOfflineToggle = it }
+                switch(
                     id = "floatingNavigation",
                     title = stringResource(Res.string.appearance_floating_bottom_nav),
                     description = stringResource(Res.string.appearance_floating_bottom_nav_description),
@@ -605,8 +623,8 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.swipeToRemoveFromQueue = it }
             }
         }
-        if (host.platform != SettingsPlatform.DESKTOP) {
-            group("misc", stringResource(Res.string.appearance_misc)) {
+        group("misc", stringResource(Res.string.appearance_misc)) {
+            if (host.platform != SettingsPlatform.DESKTOP) {
                 switch(
                     id = "haptics",
                     title = stringResource(Res.string.appearance_enable_haptic_feedback),
@@ -620,6 +638,20 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.squigglyShapes,
                 ) { settings.squigglyShapes = it }
             }
+            if (host.platform == SettingsPlatform.ANDROID) {
+                switch(
+                    id = "extendedWideWidgetControls",
+                    title = stringResource(Res.string.extended_wide_widget_controls),
+                    description = stringResource(Res.string.extended_wide_widget_controls_description),
+                    checked = settings.extendedWideWidgetControls,
+                ) { settings.extendedWideWidgetControls = it }
+            }
+            switch(
+                id = "groupedSettingsSubpages",
+                title = stringResource(Res.string.grouped_settings_subpages),
+                description = stringResource(Res.string.grouped_settings_subpages_description),
+                checked = settings.groupedSettingsSubpages,
+            ) { settings.groupedSettingsSubpages = it }
         }
     }
 

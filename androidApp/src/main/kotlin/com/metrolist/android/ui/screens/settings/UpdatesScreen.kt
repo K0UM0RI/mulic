@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import com.metrolist.shared.mulic.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -149,8 +150,6 @@ import com.metrolist.shared.generated.resources.updates_size
 import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.generated.resources.updates_title
 import com.metrolist.shared.generated.resources.updates_version
-import com.metrolist.shared.mulic.LinearWavyProgressIndicator
-import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
@@ -227,7 +226,7 @@ fun UpdatesScreen(
         SettingsSubScreenGroup(
             title = stringResource(Res.string.general),
             items =
-                listOfNotNull(
+                listOf(
                     switchSettingsItem(
                         title = stringResource(Res.string.updates_auto_check),
                         wrapTitle = true,
@@ -244,7 +243,7 @@ fun UpdatesScreen(
                             nightlyBuilds = enabled
                             scope.launch { AppUpdateManager.check(context) }
                         },
-                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
+                    ),
                     listChooserSettingsItem(
                         title = stringResource(Res.string.updates_install_method),
                         description = stringResource(Res.string.updates_install_method_desc),
@@ -278,7 +277,7 @@ fun UpdatesScreen(
                                 canAutoInstall = AppUpdateManager.canInstallWithoutPrompt(context)
                             }
                         },
-                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
+                    ),
                     switchSettingsItem(
                         title = stringResource(Res.string.updates_auto_install),
                         description = stringResource(Res.string.updates_auto_install_desc),
@@ -289,7 +288,7 @@ fun UpdatesScreen(
                             AppSettings.shared.autoInstallUpdates = enabled
                             autoInstall = enabled
                         },
-                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
+                    ),
                     switchSettingsItem(
                         title = stringResource(Res.string.updates_notifications),
                         wrapTitle = true,
@@ -311,33 +310,31 @@ fun UpdatesScreen(
                             context.startActivitySafely(appNotificationSettingsIntent(context))
                         },
                         description = stringResource(Res.string.settings_notification_access_summary),
-                    ).takeUnless { MulicFeatures.MINIMAL_SETTINGS },
+                    ),
                 ),
         )
 
-        if (!MulicFeatures.MINIMAL_SETTINGS) {
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.updates_share_app),
-                items =
-                    listOf(
-                        SettingsSubScreenItem(
-                            title = stringResource(Res.string.updates_share_apk),
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        shareInstalledApk(context)
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (_: Exception) {
-                                        Toast.makeText(context, shareApkError, Toast.LENGTH_SHORT).show()
-                                    }
+        SettingsSubScreenGroup(
+            title = stringResource(Res.string.updates_share_app),
+            items =
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(Res.string.updates_share_apk),
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    shareInstalledApk(context)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, shareApkError, Toast.LENGTH_SHORT).show()
                                 }
-                            },
-                            description = stringResource(Res.string.settings_share_apk_summary),
-                        ),
+                            }
+                        },
+                        description = stringResource(Res.string.settings_share_apk_summary),
                     ),
-            )
-        }
+                ),
+        )
 
         if (releases.isNotEmpty()) {
             val locale = LocalConfiguration.current.locales[0]

@@ -33,6 +33,7 @@ import com.metrolist.android.mulic.widget.MulicWidgetRenderer
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.shared.mulic.squigglyShapesEnabled
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -738,7 +739,7 @@ class MetrolistWidgetManager(
                 R.id.widget_like_button,
                 if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
             )
-        } else if (layout == MusicWidgetLayout.WIDE) {
+        } else if (layout == MusicWidgetLayout.WIDE && Settings.shared.extendedWideWidgetControls) {
             bind(
                 R.id.widget_like_container,
                 if (isLiked) R.string.unlike else R.string.action_like,
@@ -757,7 +758,7 @@ class MetrolistWidgetManager(
         views.setInt(R.id.widget_prev, "setImageAlpha", if (controls.canPrevious) 255 else 97)
         views.setInt(R.id.widget_next, "setImageAlpha", if (controls.canNext) 255 else 97)
         views.setInt(R.id.widget_play_pause, "setImageAlpha", if (controls.canPlayPause) 255 else 97)
-        if (layout == MusicWidgetLayout.PLAYER || layout == MusicWidgetLayout.WIDE) {
+        if (layout == MusicWidgetLayout.PLAYER || (layout == MusicWidgetLayout.WIDE && Settings.shared.extendedWideWidgetControls)) {
             views.setInt(R.id.widget_like_button, "setImageAlpha", if (controls.canLike) 255 else 97)
         }
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
@@ -800,11 +801,17 @@ class MetrolistWidgetManager(
             MusicWidgetLayout.WIDE -> {
                 views.setWidgetTextColor(context, R.id.widget_wide_song_title, schemes) { it.onSurface }
                 views.setWidgetTextColor(context, R.id.widget_wide_artist_name, schemes) { it.onSurfaceVariant }
-                views.setWidgetTint(context, R.id.widget_like_button, schemes) {
-                    if (isLiked) it.tertiary else it.onSurface
+                if (Settings.shared.extendedWideWidgetControls) {
+                    views.setWidgetTint(context, R.id.widget_like_button, schemes) {
+                        if (isLiked) it.tertiary else it.onSurface
+                    }
+                    views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSurface }
+                    views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSurface }
+                } else {
+                    views.setWidgetTint(context, R.id.widget_controls_pill_bg, schemes) { it.tertiaryContainer }
+                    views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onTertiaryContainer }
+                    views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
                 }
-                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSurface }
-                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSurface }
                 views.setWidgetTint(context, R.id.widget_play_background, schemes) { it.primary }
                 views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
             }
@@ -952,7 +959,13 @@ class MetrolistWidgetManager(
         albumArt: Bitmap?,
         policy: MusicWidgetSizePolicy,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact_wide)
+        val layoutRes =
+            if (Settings.shared.extendedWideWidgetControls) {
+                R.layout.widget_compact_wide_extended
+            } else {
+                R.layout.widget_compact_wide
+            }
+        val views = RemoteViews(context.packageName, layoutRes)
         views.setViewVisibility(R.id.widget_wide_artwork, if (policy.showArtwork) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.widget_wide_song_title, title)
         views.setTextViewText(R.id.widget_wide_artist_name, artist)

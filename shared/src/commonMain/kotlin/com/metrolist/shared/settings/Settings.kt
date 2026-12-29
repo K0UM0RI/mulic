@@ -241,7 +241,12 @@ import com.metrolist.shared.constants.ShowPlayerCollapseButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.ShowTaskbarProgressKey
 import com.metrolist.shared.constants.SkipSoundProofArtistsKey
+import com.metrolist.shared.constants.ExtendedWideWidgetControlsKey
+import com.metrolist.shared.constants.GroupedSettingsSubpagesKey
+import com.metrolist.shared.constants.PlaylistsFirstLibraryFiltersKey
+import com.metrolist.shared.constants.ShowTopBarOfflineToggleKey
 import com.metrolist.shared.constants.SleepTimerDefaultFadeOutKey
+import com.metrolist.shared.constants.SleepTimerPresetsKey
 import com.metrolist.shared.constants.SleepTimerDefaultFinishCurrentSongKey
 import com.metrolist.shared.constants.SleepTimerDefaultMinutesKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
@@ -367,7 +372,8 @@ class Settings(
 
     private val sleepTimerDefaultMinutes by preference(SleepTimerDefaultMinutesKey, 15)
     private val sleepTimerDefaultFinishCurrentSong by preference(SleepTimerDefaultFinishCurrentSongKey, false)
-    private val sleepTimerDefaultFadeOut by preference(SleepTimerDefaultFadeOutKey, false)
+    private val sleepTimerDefaultFadeOut by preference(SleepTimerDefaultFadeOutKey, MulicFeatures.SPOTIFY_LAYOUT)
+    var sleepTimerPresets by preference(SleepTimerPresetsKey, MulicFeatures.SPOTIFY_LAYOUT)
 
     val sleepTimerDefaults: SleepTimerDefaults
         get() =
@@ -412,7 +418,7 @@ class Settings(
         set(value) {
             storedAppLanguage = canonicalAppLanguageTag(value)
         }
-    var contentLanguage by preference(if (MulicFeatures.ENGLISH_ONLY_UI) "en" else "SYSTEM")
+    var contentLanguage by preference("SYSTEM")
     var contentCountry by preference("SYSTEM")
     var lastResolvedContentCountry by preference("")
     var lastResolvedContentLanguage by preference("")
@@ -431,9 +437,9 @@ class Settings(
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
-    var materialYouEnabled by preference(!MulicFeatures.MINIMAL_SETTINGS)
-    var dynamicTheme by preference(!MulicFeatures.MINIMAL_SETTINGS)
-    var themeMode by preference(if (MulicFeatures.MINIMAL_SETTINGS) ThemeMode.DARK else ThemeMode.AUTO)
+    var materialYouEnabled by preference(true)
+    var dynamicTheme by preference(true)
+    var themeMode by preference(ThemeMode.AUTO)
     var autoPureBlack by preference(AutoPureBlackKey, false)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.DYNAMIC)
@@ -532,6 +538,10 @@ class Settings(
     var multilineSongTitles by preference(MultilineSongTitlesKey, false)
     var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
     var slimNavBar by preference(SlimNavBarKey, MulicFeatures.SPOTIFY_LAYOUT)
+    var showTopBarOfflineToggle by preference(ShowTopBarOfflineToggleKey, MulicFeatures.SPOTIFY_LAYOUT)
+    var playlistsFirstLibraryFilters by preference(PlaylistsFirstLibraryFiltersKey, MulicFeatures.SPOTIFY_LAYOUT)
+    var groupedSettingsSubpages by preference(GroupedSettingsSubpagesKey, MulicFeatures.SPOTIFY_LAYOUT)
+    var extendedWideWidgetControls by preference(ExtendedWideWidgetControlsKey, MulicFeatures.SPOTIFY_LAYOUT)
     var floatingNavBar by preference(FloatingNavBarKey, false)
     var floatingTopBar by preference(FloatingTopBarKey, false)
     var floatingSearch by preference(false)
@@ -562,7 +572,7 @@ class Settings(
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
     var persistentShuffleAcrossQueues by preference(false)
     var useLegacyShuffle by preference(UseLegacyShuffleKey, true)
-    var rememberShuffleAndRepeat by preference(!MulicFeatures.MINIMAL_SETTINGS)
+    var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")
     var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
@@ -847,7 +857,7 @@ class Settings(
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
     var autoDownloadSavedCollections by preference(false)
-    var autoDownloadPlaylistAdditions by preference(AutoDownloadPlaylistAdditionsKey, MulicFeatures.MINIMAL_SETTINGS)
+    var autoDownloadPlaylistAdditions by preference(AutoDownloadPlaylistAdditionsKey, false)
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
     var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
     var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
@@ -1013,7 +1023,7 @@ class Settings(
     var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
-    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, !MulicFeatures.MINIMAL_SETTINGS)
+    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
     var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
     var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
 

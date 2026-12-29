@@ -98,9 +98,9 @@ class DisplayProfilesTest {
             libraryGridColumns = 2
             slimNavBar = false
             floatingNavBar = false
-            playerType = PlayerType.DEFAULT
-            playerThumbnailStyle = PlayerThumbnailStyle.DEFAULT
-            playerBackgroundStyle = PlayerBackgroundStyle.DEFAULT
+            playerType = PlayerType.MODERN
+            playerThumbnailStyle = PlayerThumbnailStyle.COMPACT
+            playerBackgroundStyle = PlayerBackgroundStyle.SOLID
             sliderStyle = SliderStyle.DEFAULT
             sliderTrackThicknessDp = 3f
             monochromePlayerControls = false

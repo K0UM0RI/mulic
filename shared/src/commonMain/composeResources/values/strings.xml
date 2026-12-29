@@ -1919,6 +1919,16 @@
     <string name="use_rounded_rect_play_button">Rounded rectangle play button</string>
     <string name="compact_player_controls">Compact player controls</string>
     <string name="compact_player_controls_description">Replace the pill transport bar with a circular play button flanked by like, skip, and add to playlist actions</string>
+    <string name="show_top_bar_offline_toggle">Show offline mode toggle in top bar</string>
+    <string name="show_top_bar_offline_toggle_description">Add a one-tap offline mode button to the Home and Library top bars</string>
+    <string name="sleep_timer_presets">Sleep timer preset chips</string>
+    <string name="sleep_timer_presets_description">Show quick duration chips above the wheel in the sleep timer dialog</string>
+    <string name="playlists_first_library_filters">Playlists-first library filters</string>
+    <string name="playlists_first_library_filters_description">Order Library filter chips starting with Playlists, Downloaded, and Liked</string>
+    <string name="grouped_settings_subpages">Grouped settings subpages</string>
+    <string name="grouped_settings_subpages_description">Organize dense settings pages into grouped subpages</string>
+    <string name="extended_wide_widget_controls">Extended wide widget controls</string>
+    <string name="extended_wide_widget_controls_description">Show Like, Previous, Play/Pause, and Next controls on the 4x1 wide widget</string>
     <string name="monochrome_player_controls">Monochrome player controls</string>
     <string name="monochrome_player_controls_description">Use white buttons in dark mode and black buttons in light mode instead of theme colors</string>
     <!-- Translators: Switch label in the player settings that moves the collapse, cast and video buttons from the top of the player to its bottom controls. -->
