@@ -35,6 +35,7 @@ internal enum class MulicWidget(
 ) {
     MINI(MulicMiniWidgetReceiver::class.java, ::renderMiniWidget),
     COVER(MulicCoverWidgetReceiver::class.java, ::renderCoverWidget),
+    DOT_MATRIX(MulicDotWidgetReceiver::class.java, ::renderDotWidget),
     ;
 
     fun ids(
