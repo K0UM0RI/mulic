@@ -6,24 +6,17 @@ import android.widget.RemoteViews
 import com.metrolist.android.R
 import com.metrolist.android.widget.openAppPendingIntent
 
-private const val CARD_HEIGHT_DP = 76f
-private const val CARD_RADIUS_DP = 20f
-private const val ARTWORK_ASPECT = 1.25f
-private const val NARROW_ARTWORK_ASPECT = 1f
+private const val CARD_HEIGHT_DP = 82f
+private const val CARD_RADIUS_DP = 22f
+private const val ARTWORK_RADIUS_DP = 15f
+private const val CONTENT_PADDING_DP = 8f
 
-// The text starts just inside the faded end of the artwork.
-private const val TEXT_START_FRACTION = 0.93f
+// Responsive breakpoints matching 1x1, 2x1, 3x1 and 4x1 launcher grids.
+private const val ROW_MIN_WIDTH_DP = 120
+private const val TITLE_MIN_WIDTH_DP = 210
+private const val FULL_MIN_WIDTH_DP = 290
 
-// One launcher cell shows only the cover with play/pause. Wider cards add next, then the text, then previous.
-private const val ROW_MIN_WIDTH_DP = 110
-private const val NEXT_MIN_WIDTH_DP = 150
-private const val TEXT_MIN_WIDTH_DP = 200
-private const val TEXT_AND_NEXT_MIN_WIDTH_DP = 240
-private const val PREVIOUS_MIN_WIDTH_DP = 290
-
-private const val TEXT_HEIGHT_DP = 36f
-
-/** One-row player in Mulic's own dark and green theme, usable from one cell up to the full row. */
+/** One-row player in Mulic's dark and green theme with stacked title and up to 5 large controls. */
 internal fun renderMiniWidget(
     context: Context,
     width: Int,
@@ -35,44 +28,38 @@ internal fun renderMiniWidget(
         val cardHeight = minOf(height.toFloat(), CARD_HEIGHT_DP, if (tile) width.toFloat() else CARD_HEIGHT_DP).coerceAtLeast(1f)
         centerCard(context, width, height, if (tile) cardHeight else width.toFloat(), cardHeight)
 
-        val heightPx = context.dpToPx(cardHeight).coerceAtLeast(1)
-        val radius = context.dpToPx(CARD_RADIUS_DP).toFloat()
-        val source = frame.artworkOrLogo(context)
-        val artworkWidth = cardHeight * if (width >= PREVIOUS_MIN_WIDTH_DP) ARTWORK_ASPECT else NARROW_ARTWORK_ASPECT
-        setImageViewBitmap(
-            R.id.mulic_mini_artwork,
-            if (tile) {
-                roundedArtwork(source, heightPx, radius)
-            } else {
-                fadingArtwork(source, context.dpToPx(artworkWidth).coerceAtLeast(1), heightPx, radius)
-            },
-        )
+        val contentPaddingPx = if (tile) 0 else context.dpToPx(CONTENT_PADDING_DP)
+        setViewPadding(R.id.mulic_mini_content, contentPaddingPx, contentPaddingPx, contentPaddingPx, contentPaddingPx)
 
-        val showText = width >= TEXT_MIN_WIDTH_DP
-        // INVISIBLE keeps the column's weight so the buttons stay at the end; a tile centers its one button instead.
-        setViewVisibility(
-            R.id.mulic_mini_text,
-            when {
-                showText -> View.VISIBLE
-                tile -> View.GONE
-                else -> View.INVISIBLE
-            },
-        )
-        val showNext = width >= TEXT_AND_NEXT_MIN_WIDTH_DP || width in NEXT_MIN_WIDTH_DP until TEXT_MIN_WIDTH_DP
-        setViewVisibility(R.id.mulic_mini_next, if (showNext) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.mulic_mini_previous, if (width >= PREVIOUS_MIN_WIDTH_DP) View.VISIBLE else View.GONE)
-        val textHeight = TEXT_HEIGHT_DP * context.resources.configuration.fontScale
-        setViewVisibility(R.id.mulic_mini_artist, if (cardHeight >= textHeight) View.VISIBLE else View.GONE)
-        val rowStart = if (showText) context.dpToPx(artworkWidth * TEXT_START_FRACTION) else 0
-        setViewPadding(R.id.mulic_mini_row, rowStart, 0, if (tile) 0 else context.dpToPx(10f), 0)
+        val artDp = if (tile) cardHeight else (cardHeight - 2 * CONTENT_PADDING_DP).coerceAtLeast(1f)
+        val artPx = context.dpToPx(artDp).coerceIn(1, MULIC_WIDGET_ARTWORK_PX)
+        val radiusDp = if (tile) CARD_RADIUS_DP else ARTWORK_RADIUS_DP
+        val radiusPx = (radiusDp / artDp * artPx).coerceAtLeast(0f)
+        setImageViewBitmap(R.id.mulic_mini_artwork, roundedArtwork(frame.artworkOrLogo(context), artPx, radiusPx))
 
-        setTextViewText(R.id.mulic_mini_title, frame.state.title)
-        setTextViewText(R.id.mulic_mini_artist, frame.state.artist)
+        setViewVisibility(R.id.mulic_mini_right, if (tile) View.GONE else View.VISIBLE)
         setViewVisibility(R.id.mulic_mini_glow, if (frame.controls.playbackRequested && !tile) View.VISIBLE else View.GONE)
 
+        val showTitle = width >= TITLE_MIN_WIDTH_DP
+        val showFull = width >= FULL_MIN_WIDTH_DP
+        setViewVisibility(R.id.mulic_mini_title, if (showTitle) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.mulic_mini_shuffle, if (showFull) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.mulic_mini_previous, if (showTitle) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.mulic_mini_like, if (showTitle) View.VISIBLE else View.GONE)
+
+        val header =
+            if (showFull && frame.state.artist.isNotBlank()) {
+                "${frame.state.title} · ${frame.state.artist}"
+            } else {
+                frame.state.title
+            }
+        setTextViewText(R.id.mulic_mini_title, header)
+
+        bindShuffle(context, R.id.mulic_mini_shuffle, R.id.mulic_mini_shuffle_icon, frame.controls)
         bindPrevious(context, R.id.mulic_mini_previous, R.id.mulic_mini_previous_icon, frame.controls)
         bindPlayPause(context, R.id.mulic_mini_play, R.id.mulic_mini_play_icon, frame.controls)
         bindNext(context, R.id.mulic_mini_next, R.id.mulic_mini_next_icon, frame.controls)
+        bindLike(context, R.id.mulic_mini_like, R.id.mulic_mini_like_icon, frame.controls, frame.state.isLiked)
         if (tile) {
             bindPlayPause(context, android.R.id.background, null, frame.controls)
         } else {
