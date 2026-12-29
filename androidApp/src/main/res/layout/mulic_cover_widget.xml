@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layoutDirection="ltr"
-    android:theme="@style/Theme.Widget.Metrolist"
-    tools:ignore="UseAppTint">
+    android:theme="@style/Theme.Widget.Metrolist">
 
     <ImageView
         android:id="@+id/mulic_cover_artwork"
@@ -15,30 +13,4 @@
         android:importantForAccessibility="no"
         android:scaleType="fitCenter"
         android:src="@drawable/mulic_widget_art" />
-
-    <FrameLayout
-        android:id="@+id/mulic_cover_badge"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone">
-
-        <ImageView
-            android:id="@+id/mulic_cover_badge_background"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:padding="54dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/mulic_cover_badge" />
-
-        <ImageView
-            android:id="@+id/mulic_cover_badge_icon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:padding="64dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_widget_play"
-            android:tint="@color/mulic_widget_on_accent" />
-    </FrameLayout>
 </FrameLayout>
