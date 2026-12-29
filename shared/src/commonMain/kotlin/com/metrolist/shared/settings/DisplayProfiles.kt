@@ -106,6 +106,9 @@ object DisplayProfiles {
 
     @Volatile private var cache: Pair<String, DecodeResult> = "" to DecodeResult.Ok(emptyList())
 
+    @Volatile
+    var fontAvailabilityCheck: (FontOption) -> Boolean = { true }
+
     val profiles: List<DisplayProfile>
         get() = profiles(Settings.shared)
 
@@ -173,6 +176,7 @@ object DisplayProfiles {
     fun apply(
         profile: DisplayProfile,
         settings: Settings = Settings.shared,
+        isFontAvailable: (FontOption) -> Boolean = fontAvailabilityCheck,
     ) {
         val snapshot = profile.snapshot
         snapshot.themeMode?.let { name ->
@@ -187,7 +191,10 @@ object DisplayProfiles {
             ThemePaletteStyle.entries.firstOrNull { it.name == name }?.let { settings.themePaletteStyle = it }
         }
         snapshot.appFont?.let { name ->
-            FontOption.entries.firstOrNull { it.name == name }?.let { settings.appFont = it }
+            FontOption.entries
+                .firstOrNull { it.name == name }
+                ?.takeIf(isFontAvailable)
+                ?.let { settings.appFont = it }
         }
         snapshot.androidActiveFontId?.takeUnless { it == CUSTOM_ANDROID_FONT_ID }?.let {
             settings.androidActiveFontId = it
