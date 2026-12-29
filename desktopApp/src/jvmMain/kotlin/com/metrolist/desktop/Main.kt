@@ -1402,6 +1402,7 @@ private fun runDesktopApp(args: Array<String>) {
         startup.appFrame.await()
         DesktopAutomaticBackupScheduler.start(applicationScope)
         MulicDesktopOfflineHistorySync.start(applicationScope)
+        MulicDesktopDriveSyncManager.trackSettingsWrites()
         MulicDesktopDriveSyncManager.start(applicationScope, GlobalContext.get().get<MusicDatabase>())
         applicationScope.launch(Dispatchers.IO) {
             try {

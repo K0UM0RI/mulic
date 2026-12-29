@@ -22,6 +22,7 @@ internal object MulicDesktopDrivePrefs {
     private const val KEY_LAST_ERROR = "last_error"
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_DELETED_KEYS = "deleted_keys"
+    private const val KEY_SETTINGS_TIMESTAMPS = "settings_timestamps"
     private const val KEY_REMOTE_BACKUP_MODIFIED = "remote_backup_modified_time"
     private const val KEY_REMOTE_BACKUP_SIZE = "remote_backup_size_bytes"
     private const val KEY_REFRESH_TOKEN = "refresh_token"
@@ -122,6 +123,41 @@ internal object MulicDesktopDrivePrefs {
                 props.setProperty(KEY_DELETED_KEYS, (current + keys).joinToString("\n"))
             }
         }
+
+    val settingsTimestamps: Map<String, Long>
+        get() = synchronized(lock) { decodeTimestamps(load().getProperty(KEY_SETTINGS_TIMESTAMPS)) }
+
+    fun setSettingTimestamp(
+        key: String,
+        epochMs: Long,
+    ) = update { props ->
+        val current = decodeTimestamps(props.getProperty(KEY_SETTINGS_TIMESTAMPS)).toMutableMap()
+        current[key] = epochMs
+        props.setProperty(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(current))
+    }
+
+    fun replaceSettingsTimestamps(timestamps: Map<String, Long>) =
+        update { props ->
+            props.setProperty(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(timestamps))
+        }
+
+    private fun decodeTimestamps(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw
+            .lineSequence()
+            .mapNotNull { line ->
+                val sep = line.lastIndexOf('=')
+                if (sep <= 0) return@mapNotNull null
+                val key = line.substring(0, sep)
+                val value = line.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null
+                key to value
+            }.toMap()
+    }
+
+    private fun encodeTimestamps(map: Map<String, Long>): String =
+        map.entries
+            .sortedBy { it.key }
+            .joinToString("\n") { "${it.key}=${it.value}" }
 
     val deviceId: String
         get() =

@@ -225,7 +225,7 @@ internal fun MulicCloudSyncSection(database: MusicDatabase) {
                             driveState.lastError.orEmpty()
                         }
 
-                        summaryParts.size == 2 -> {
+                        summaryParts.size >= 2 -> {
                             val total = summaryParts[0].toIntOrNull() ?: 0
                             val imported = summaryParts[1].toIntOrNull() ?: 0
                             stringResource(Res.string.mulic_drive_sync_summary, total, imported)

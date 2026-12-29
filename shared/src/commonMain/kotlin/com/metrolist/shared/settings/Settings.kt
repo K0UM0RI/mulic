@@ -296,6 +296,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.concurrent.Volatile
 import kotlin.enums.enumEntries
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
@@ -310,6 +311,14 @@ class Settings(
     private val settingTypes = mutableMapOf<String, SettingType>()
     private val preferenceRefreshers = mutableMapOf<String, () -> Unit>()
     private val preferenceDefaults = mutableMapOf<String, Any?>()
+
+    var onPreferenceWritten: ((key: String) -> Unit)? = null
+
+    @Volatile
+    internal var suppressWriteCallback: Boolean = false
+
+    val syncExcludedKeys: Set<String>
+        get() = Companion.syncExcludedKeys
 
     init {
         if ((settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending != true) migrateInitialSettings()
@@ -1240,6 +1249,7 @@ class Settings(
                 value: String,
             ) {
                 settings.putString(key, value)
+                if (!thisRef.suppressWriteCallback) thisRef.onPreferenceWritten?.invoke(key)
             }
         }
     }
@@ -1354,10 +1364,35 @@ class Settings(
                 setter(key, value)
                 this.value = lazyOf(value)
             }
+            if (!thisRef.suppressWriteCallback) thisRef.onPreferenceWritten?.invoke(key)
         }
     }
 
     fun exportBackupSettings(): PortableSettings = exportSettings(backupExcludedKeys)
+
+    fun exportSyncSettings(): PortableSettings = exportSettings(syncExcludedKeys)
+
+    fun importSyncSettings(entries: List<PortableSetting>): Int {
+        val valid =
+            entries
+                .asSequence()
+                .filter(::isSupported)
+                .filterNot { it.key in syncExcludedKeys || it.key in convertedPortableSettingTypes }
+                .filter { entry ->
+                    entry.isValidValue() &&
+                        (entry.key != ArtistNameAliasesJsonKey || runCatching { ArtistNameAliases.deserialize(entry.value) }.isSuccess)
+                }.toList()
+        if (valid.isEmpty()) return 0
+        suppressWriteCallback = true
+        try {
+            settings.applyBatch(valid, emptySet())
+            flush()
+            valid.forEach { preferenceRefreshers[it.key]?.invoke() }
+        } finally {
+            suppressWriteCallback = false
+        }
+        return valid.size
+    }
 
     fun flush() {
         (settings as? FlushableSettings)?.flush()
@@ -1713,6 +1748,129 @@ class Settings(
                     AutoBackupLastSuccessEpochKey,
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
+        val syncExcludedKeys: Set<String> =
+            nonPortableKeys +
+                setOf(
+                    // Device, OS, window, and hardware-specific settings
+                    "enableSystemWindowFrame",
+                    "minimizeToTrayOnClose",
+                    "desktopTrayToggleOnClick",
+                    ShowTaskbarProgressKey,
+                    "waylandDefaultFrameApplied",
+                    "disableWaylandScaleFix",
+                    "macDefaultFrameApplied",
+                    DesktopQueuePaneWidthKey,
+                    DesktopLyricsPaneWidthKey,
+                    DesktopWindowPositionKey,
+                    DesktopWindowPlacementKey,
+                    "savedWidth",
+                    "savedHeight",
+                    AndroidCustomFontFileKey,
+                    AndroidCustomFontNameKey,
+                    AndroidActiveFontIdKey,
+                    AndroidRefreshRateModeKey,
+                    PinMiniplayerOnHyprlandKey,
+                    EnableHapticFeedbackKey,
+                    EnableLandscapeScalingKey,
+                    AndroidAutoTargetPlaylistKey,
+                    AndroidAutoPinnedPlaylistsJsonKey,
+                    AndroidAutoPinnedPlaylistPlaybackModeKey,
+                    AndroidAutoSongPlaybackModeKey,
+                    AndroidAutoVoiceSearchNameConflictKey,
+                    CarLightsEnabledKey,
+                    CarLightsAutoConnectKey,
+                    CarLightsCentralRoleKey,
+                    CarLightsDoorsRoleKey,
+                    CarLightsRearRoleKey,
+                    CarLightsVividKey,
+                    DeviceConnectDefaultDeviceIdKey,
+                    DeviceConnectServerPortKey,
+                    RemoteApiPortKey,
+                    "deviceConnectDeviceName",
+                    CastEnabledKey,
+                    CastVolumeStepKey,
+                    AudioTrackPlaybackParamsKey,
+                    // Caches and local storage locations
+                    "songCacheEnabled",
+                    "maxSongCacheSize",
+                    "maxImageCacheSize",
+                    "audioCacheLocation",
+                    "downloadLocation",
+                    AnimatedArtworkCacheSizeKey,
+                    AnimatedCoverCacheJsonKey,
+                    MusicVideoCacheJsonKey,
+                    DesktopStoppedDownloadIdsJsonKey,
+                    AndroidLastStorageAuditKey,
+                    AndroidStorageAuditLocationKey,
+                    AndroidLastTrackedPlaylistSyncKey,
+                    "lastHomePageJson",
+                    // Volume, ephemeral state, cursors, and queues
+                    "volume",
+                    "previousVolume",
+                    PersistentPlaybackPositionKey,
+                    PersistentPlaybackStateKey,
+                    PendingContinuePlaybackKey,
+                    "shuffleEnabled",
+                    "isQueueLocked",
+                    "isExpanded",
+                    "showMiniplayer",
+                    VideoViewerVisibleKey,
+                    "searchHistory",
+                    RecentPlayedSearchSongsJsonKey,
+                    QueuedYouTubeHistoryJsonKey,
+                    "pendingScrobblesJson",
+                    "corruptPendingScrobblesJson",
+                    PendingSongVotesJsonKey,
+                    PendingRemoteLibraryRemovalKeysJsonKey,
+                    LastRemoteLibraryItemKeysJsonKey,
+                    DeletedPlaylistIdsJsonKey,
+                    LastLibraryRefreshEpochKey,
+                    LastLibraryRefreshAccountKey,
+                    DatabaseLikesRecoveryVersionKey,
+                    "likedSongsJson",
+                    LikedSongsOrderCustomizedKey,
+                    LikedSongsOrderAccountKey,
+                    LikedSongsCustomOrdersJsonKey,
+                    LikedSongsRecencyJsonKey,
+                    "likedSongIds",
+                    "dislikedSongIds",
+                    "blockedSongIds",
+                    "blockedSongsJson",
+                    "blockedArtistIds",
+                    "blockedArtistsJson",
+                    PlaybackClientStatsJsonKey,
+                    PlaybackClientStatsLaunchesKey,
+                    "playerConfigRemoteJson",
+                    "playerConfigRemoteFetchedAt",
+                    PlayerConfigRemoteSourceUrlKey,
+                    PlayerConfigRemoteEtagKey,
+                    "lastResolvedContentCountry",
+                    "lastResolvedContentLanguage",
+                    "systemInDarkTheme",
+                    // Prompts, hints, update metadata, and logging
+                    TokenLoginWarningDismissedKey,
+                    SupportPromptDismissedKey,
+                    SupportPromptLaunchesKey,
+                    SupportPromptLaunchThresholdKey,
+                    WrappedCardDismissedYearKey,
+                    WrappedCardV141ResetKey,
+                    HiddenLibraryUndoHintShownKey,
+                    HiddenHomeUndoHintShownKey,
+                    BlockedArtistsUndoHintShownKey,
+                    BlockedSongsUndoHintShownKey,
+                    BlockedUsersUndoHintShownKey,
+                    "lastUpdateCheckAttemptTimestamp",
+                    "lastRunAppVersion",
+                    "updateCacheSource",
+                    "updatePromptVersion",
+                    "launchesSinceUpdatePrompt",
+                    "lastNotifiedUpdateVersion",
+                    "checkForUpdates",
+                    "updateNotifications",
+                    "updateChannel",
+                    "enableLogging",
+                    "blockScreenshots",
+                )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

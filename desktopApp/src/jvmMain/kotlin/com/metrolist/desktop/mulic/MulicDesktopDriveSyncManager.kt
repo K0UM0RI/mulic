@@ -11,11 +11,14 @@ import com.metrolist.shared.mulic.MulicDriveRestClient
 import com.metrolist.shared.mulic.MulicDriveUnauthorizedException
 import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.mulic.MulicHistoryDeletions
+import com.metrolist.shared.mulic.MulicSettingsSyncMerger
+import com.metrolist.shared.mulic.MulicSettingsSyncPayload
 import com.metrolist.shared.mulic.MulicStatsSyncMerger
 import com.metrolist.shared.mulic.MulicStatsSyncPayload
 import com.metrolist.shared.mulic.deleteMulicStatsEvents
 import com.metrolist.shared.mulic.exportMulicStatsEvents
 import com.metrolist.shared.mulic.importMulicStatsEvents
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
@@ -52,6 +55,7 @@ data class MulicDesktopDriveSyncOutcome(
     val totalMergedEvents: Int,
     val importedLocally: Int,
     val uploadedToDrive: Boolean,
+    val settingsImported: Int = 0,
 )
 
 /**
@@ -69,6 +73,15 @@ object MulicDesktopDriveSyncManager {
     private var started = false
 
     fun isConfigured(): Boolean = MulicDesktopDriveAuth.isConfigured()
+
+    /** Tracks last-write timestamps for syncable settings so LWW merges preserve newer edits. */
+    fun trackSettingsWrites() {
+        Settings.shared.onPreferenceWritten = { key ->
+            if (key !in Settings.shared.syncExcludedKeys) {
+                MulicDesktopDrivePrefs.setSettingTimestamp(key, System.currentTimeMillis())
+            }
+        }
+    }
 
     fun start(
         scope: CoroutineScope,
@@ -254,15 +267,19 @@ object MulicDesktopDriveSyncManager {
                     uploaded = true
                 }
 
+                val settingsImported = syncSettings(files)
+
                 val now = System.currentTimeMillis()
                 val outcome =
                     MulicDesktopDriveSyncOutcome(
                         totalMergedEvents = mergeResult.mergedEvents.size,
                         importedLocally = importedCount,
                         uploadedToDrive = uploaded,
+                        settingsImported = settingsImported,
                     )
                 MulicDesktopDrivePrefs.lastSyncEpochMs = now
-                MulicDesktopDrivePrefs.lastSyncSummary = "${outcome.totalMergedEvents}:${outcome.importedLocally}"
+                MulicDesktopDrivePrefs.lastSyncSummary =
+                    "${outcome.totalMergedEvents}:${outcome.importedLocally}:${outcome.settingsImported}"
                 MulicDesktopDrivePrefs.lastError = null
                 _state.value =
                     _state.value.copy(
@@ -376,5 +393,59 @@ object MulicDesktopDriveSyncManager {
                 tempFile.delete()
             }
         }
+    }
+
+    private suspend fun syncSettings(files: List<MulicDriveAppDataFile>): Int {
+        val settingsFile = files.firstOrNull { it.name == MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME }
+        val remoteRaw =
+            settingsFile?.let { file ->
+                withAuthRetry { token -> MulicDriveRestClient.downloadFileText(token, file.id) }
+            }
+        val remotePayload =
+            if (!remoteRaw.isNullOrBlank()) {
+                try {
+                    MulicSettingsSyncMerger.decodePayload(remoteRaw)
+                } catch (e: IllegalArgumentException) {
+                    // Abort settings upload so corrupt or newer-schema remote data is never overwritten.
+                    AppLogger.warning("MulicDriveSync", "Skipping settings sync: remote payload unreadable", e)
+                    return 0
+                }
+            } else {
+                null
+            }
+        val mergeResult =
+            MulicSettingsSyncMerger.merge(
+                local = Settings.shared.exportSyncSettings(),
+                localTimestamps = MulicDesktopDrivePrefs.settingsTimestamps,
+                localDeviceId = MulicDesktopDrivePrefs.deviceId,
+                remote = remotePayload,
+                excludedKeys = Settings.shared.syncExcludedKeys,
+            )
+        val appliedCount =
+            if (mergeResult.toApplyLocally.isNotEmpty()) {
+                Settings.shared.importSyncSettings(mergeResult.toApplyLocally)
+            } else {
+                0
+            }
+        MulicDesktopDrivePrefs.replaceSettingsTimestamps(mergeResult.mergedTimestamps)
+        if (settingsFile == null || mergeResult.needsUpload) {
+            val payload =
+                MulicSettingsSyncPayload(
+                    schemaVersion = 1,
+                    updatedAtEpochMs = System.currentTimeMillis(),
+                    deviceId = MulicDesktopDrivePrefs.deviceId,
+                    entries = mergeResult.mergedEntries,
+                )
+            val encoded = MulicSettingsSyncMerger.encodePayload(payload)
+            withAuthRetry { token ->
+                MulicDriveRestClient.uploadFileText(
+                    accessToken = token,
+                    existingFileId = settingsFile?.id,
+                    name = MulicDriveRestClient.PRIMARY_SETTINGS_FILE_NAME,
+                    jsonContent = encoded,
+                )
+            }
+        }
+        return appliedCount
     }
 }

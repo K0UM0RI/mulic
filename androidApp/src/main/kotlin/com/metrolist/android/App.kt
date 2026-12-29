@@ -472,6 +472,7 @@ class App :
         }
         if (MulicFeatures.DRIVE_APPDATA_STATS_SYNC) {
             MulicDriveStatsSyncManager.trackHistoryDeletions(this)
+            MulicDriveStatsSyncManager.trackSettingsWrites(this)
             MulicDriveStatsSyncWorker.scheduleFromPrefs(this)
         }
 

@@ -62,6 +62,23 @@ internal class MulicDriveSyncPrefs(
         get() = prefs.getLong(KEY_REMOTE_BACKUP_SIZE, 0L)
         set(value) = prefs.edit { putLong(KEY_REMOTE_BACKUP_SIZE, value) }
 
+    val settingsTimestamps: Map<String, Long>
+        get() = decodeTimestamps(prefs.getString(KEY_SETTINGS_TIMESTAMPS, null))
+
+    fun setSettingTimestamp(
+        key: String,
+        epochMs: Long,
+    ) = synchronized(settingsTimestampsLock) {
+        val current = decodeTimestamps(prefs.getString(KEY_SETTINGS_TIMESTAMPS, null)).toMutableMap()
+        current[key] = epochMs
+        prefs.edit { putString(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(current)) }
+    }
+
+    fun replaceSettingsTimestamps(timestamps: Map<String, Long>) =
+        synchronized(settingsTimestampsLock) {
+            prefs.edit { putString(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(timestamps)) }
+        }
+
     val deviceId: String
         get() {
             val existing = prefs.getString(KEY_DEVICE_ID, null)
@@ -73,6 +90,7 @@ internal class MulicDriveSyncPrefs(
 
     private companion object {
         val deletedKeysLock = Any()
+        val settingsTimestampsLock = Any()
         const val PREFS_NAME = "mulic_drive_sync"
         const val KEY_CONNECTED_EMAIL = "connected_email"
         const val KEY_AUTO_SYNC = "auto_sync_enabled"
@@ -81,7 +99,26 @@ internal class MulicDriveSyncPrefs(
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_DELETED_KEYS = "deleted_keys"
+        const val KEY_SETTINGS_TIMESTAMPS = "settings_timestamps"
         const val KEY_REMOTE_BACKUP_MODIFIED = "remote_backup_modified_time"
         const val KEY_REMOTE_BACKUP_SIZE = "remote_backup_size_bytes"
+
+        private fun decodeTimestamps(raw: String?): Map<String, Long> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return raw
+                .lineSequence()
+                .mapNotNull { line ->
+                    val sep = line.lastIndexOf('=')
+                    if (sep <= 0) return@mapNotNull null
+                    val key = line.substring(0, sep)
+                    val value = line.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null
+                    key to value
+                }.toMap()
+        }
+
+        private fun encodeTimestamps(map: Map<String, Long>): String =
+            map.entries
+                .sortedBy { it.key }
+                .joinToString("\n") { "${it.key}=${it.value}" }
     }
 }

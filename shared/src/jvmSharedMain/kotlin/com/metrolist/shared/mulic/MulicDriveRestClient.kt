@@ -48,6 +48,7 @@ object MulicDriveRestClient {
     const val STATS_SNAPSHOT_PREFIX = "mulic_stats_snapshot_"
     const val MAX_STATS_SNAPSHOTS = 5
     const val PRIMARY_BACKUP_FILE_NAME = "mulic_backup_latest.zip"
+    const val PRIMARY_SETTINGS_FILE_NAME = "mulic_settings_sync_v1.json"
 
     private const val FILES_ENDPOINT = "https://www.googleapis.com/drive/v3/files"
     private const val UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/drive/v3/files"
