@@ -3403,6 +3403,10 @@ class MusicService :
         isLiked: Boolean = currentSong?.let { SongLikeState.isLiked(it.id) } == true,
         playbackRequested: Boolean = media3Player?.playWhenReady == true,
     ) {
+        val hasWidgets =
+            widgetManager.hasInstalledPlaybackWidgetsOrNull()
+                ?: withContext(Dispatchers.IO) { widgetManager.hasInstalledPlaybackWidgets() }
+        if (!hasWidgets) return
         val state =
             playbackWidgetState(
                 song = currentSong?.let(SongMetadataState::apply),
