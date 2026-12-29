@@ -51,8 +51,6 @@ import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playback.MulicOfflineHistoryBridge
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.components.Material3SettingsGroup
-import com.metrolist.shared.ui.components.Material3SettingsItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
