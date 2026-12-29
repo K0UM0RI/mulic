@@ -461,18 +461,6 @@ fun MetrolistApp(
         }
     }
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { Settings.shared.squigglyShapes }
-            .distinctUntilChanged()
-            .drop(1)
-            .collect {
-                context.sendBroadcast(
-                    Intent(context, WidgetActionReceiver::class.java)
-                        .setAction(MusicWidgetReceiver.ACTION_UPDATE_WIDGET),
-                )
-            }
-    }
-
     val systemJvmLocale = AppLocale.systemLocale(context)
     val contentCountry = Settings.shared.contentCountry
     val contentLanguage = if (MulicFeatures.ENGLISH_ONLY_UI) "en" else Settings.shared.contentLanguage

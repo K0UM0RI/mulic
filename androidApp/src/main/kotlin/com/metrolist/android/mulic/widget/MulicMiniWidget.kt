@@ -16,7 +16,6 @@ private const val CARD_HEIGHT_DP = 74f
 private const val CARD_RADIUS_DP = 20f
 private const val CONTENT_PADDING_DP = 6f
 private const val COMPACT_CONTENT_PADDING_DP = 4f
-private const val COMPACT_HEIGHT_DP = 64
 
 // Responsive breakpoints matching 1x1, 2x1, 3x1 and 4x1 launcher grids.
 private const val ROW_MIN_WIDTH_DP = 156
