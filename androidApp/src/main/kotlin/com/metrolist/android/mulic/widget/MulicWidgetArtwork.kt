@@ -14,15 +14,23 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import com.metrolist.android.R
+import kotlin.math.roundToInt
 
-/** The song's artwork, or the Mulic note when nothing is playing or the artwork could not load. */
+/** The song's artwork, or a themed note placeholder matching the current app color scheme. */
 internal fun MulicWidgetFrame.artworkOrLogo(context: Context): Bitmap =
     artwork ?: createBitmap(LOGO_PX, LOGO_PX).also { bitmap ->
-        AppCompatResources.getDrawable(context, R.drawable.mulic_widget_art)?.run {
-            setBounds(0, 0, LOGO_PX, LOGO_PX)
-            draw(Canvas(bitmap))
+        val canvas = Canvas(bitmap)
+        val scheme = schemes.current(context)
+        canvas.drawColor(scheme.primaryContainer.toArgb())
+        AppCompatResources.getDrawable(context, R.drawable.ic_launcher_foreground)?.mutate()?.let { glyph ->
+            glyph.setTint(scheme.onPrimaryContainer.toArgb())
+            val iconSize = (LOGO_PX * LOGO_ICON_SCALE).roundToInt()
+            val inset = (LOGO_PX - iconSize) / 2
+            glyph.setBounds(inset, inset, inset + iconSize, inset + iconSize)
+            glyph.draw(canvas)
         }
     }
 
@@ -75,4 +83,5 @@ private fun artworkPaint(
 }
 
 private const val LOGO_PX = 320
+private const val LOGO_ICON_SCALE = 0.9f
 private const val FADE_START = 0.45f
