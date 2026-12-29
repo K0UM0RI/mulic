@@ -2,9 +2,12 @@ package com.metrolist.android.mulic
 
 import android.accounts.Account
 import android.content.Context
+import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.mulic_drive_restore_none
 import com.metrolist.shared.generated.resources.mulic_drive_sync_unreadable
+import com.metrolist.shared.mulic.MulicDriveAppDataFile
 import com.metrolist.shared.mulic.MulicHistoryDeletions
 import com.metrolist.shared.mulic.MulicStatsSyncMerger
 import com.metrolist.shared.mulic.MulicStatsSyncPayload
@@ -18,15 +21,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.getString
+import java.io.File
 import java.io.IOException
 
 data class MulicDriveSyncUiState(
     val connectedEmail: String? = null,
     val autoSyncEnabled: Boolean = true,
     val isSyncing: Boolean = false,
+    val isBackingUp: Boolean = false,
+    val isRestoringBackup: Boolean = false,
     val lastSyncEpochMs: Long = 0L,
     val lastSyncSummary: String = "",
     val lastError: String? = null,
+    val remoteBackupModifiedTime: String? = null,
+    val remoteBackupSizeBytes: Long = 0L,
 )
 
 data class MulicDriveSyncOutcome(
@@ -61,6 +69,8 @@ object MulicDriveStatsSyncManager {
                 lastSyncEpochMs = prefs.lastSyncEpochMs,
                 lastSyncSummary = prefs.lastSyncSummary,
                 lastError = prefs.lastError,
+                remoteBackupModifiedTime = prefs.remoteBackupModifiedTime,
+                remoteBackupSizeBytes = prefs.remoteBackupSizeBytes,
             )
     }
 
@@ -105,6 +115,8 @@ object MulicDriveStatsSyncManager {
                 lastSyncEpochMs = prefs.lastSyncEpochMs,
                 lastSyncSummary = prefs.lastSyncSummary,
                 lastError = null,
+                remoteBackupModifiedTime = prefs.remoteBackupModifiedTime,
+                remoteBackupSizeBytes = prefs.remoteBackupSizeBytes,
             )
     }
 
@@ -123,6 +135,11 @@ object MulicDriveStatsSyncManager {
             try {
                 val localEvents = database.exportMulicStatsEvents()
                 val files = MulicDriveAppDataClient.listFiles(appContext, accountOverride)
+                val backupFile = files.firstOrNull { it.name == MulicDriveAppDataClient.PRIMARY_BACKUP_FILE_NAME }
+                if (backupFile != null) {
+                    prefs.remoteBackupModifiedTime = backupFile.modifiedTime
+                    prefs.remoteBackupSizeBytes = backupFile.sizeBytes ?: 0L
+                }
                 val primaryFile = files.firstOrNull { it.name == MulicDriveAppDataClient.PRIMARY_FILE_NAME }
                 val remoteRaw =
                     primaryFile?.let { file ->
@@ -207,6 +224,8 @@ object MulicDriveStatsSyncManager {
                         lastSyncEpochMs = now,
                         lastSyncSummary = prefs.lastSyncSummary,
                         lastError = null,
+                        remoteBackupModifiedTime = prefs.remoteBackupModifiedTime,
+                        remoteBackupSizeBytes = prefs.remoteBackupSizeBytes,
                     )
                 Result.success(outcome)
             } catch (e: CancellationException) {
@@ -220,6 +239,107 @@ object MulicDriveStatsSyncManager {
                 prefs.lastError = message
                 _state.value = _state.value.copy(isSyncing = false, lastError = message)
                 Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun backupToDriveNow(
+        context: Context,
+        database: MusicDatabase,
+        accountOverride: Account? = null,
+    ): Result<MulicDriveAppDataFile> {
+        val appContext = context.applicationContext
+        val prefs = MulicDriveSyncPrefs(appContext)
+        if (prefs.connectedEmail == null) {
+            return Result.failure(IllegalStateException("No Google Drive account connected."))
+        }
+        return syncMutex.withLock {
+            _state.value = _state.value.copy(isBackingUp = true, lastError = null)
+            val tempFile = File(appContext.cacheDir, MulicDriveAppDataClient.PRIMARY_BACKUP_FILE_NAME)
+            try {
+                BackupRestoreManager(appContext, database).backup(tempFile).getOrThrow()
+                val files = MulicDriveAppDataClient.listFiles(appContext, accountOverride)
+                val existing = files.firstOrNull { it.name == MulicDriveAppDataClient.PRIMARY_BACKUP_FILE_NAME }
+                val uploaded =
+                    MulicDriveAppDataClient.uploadFile(
+                        context = appContext,
+                        existingFileId = existing?.id,
+                        name = MulicDriveAppDataClient.PRIMARY_BACKUP_FILE_NAME,
+                        mimeType = "application/zip",
+                        source = tempFile,
+                        accountOverride = accountOverride,
+                    )
+                prefs.remoteBackupModifiedTime = uploaded.modifiedTime
+                prefs.remoteBackupSizeBytes = uploaded.sizeBytes ?: tempFile.length()
+                prefs.lastError = null
+                _state.value =
+                    _state.value.copy(
+                        isBackingUp = false,
+                        lastError = null,
+                        remoteBackupModifiedTime = prefs.remoteBackupModifiedTime,
+                        remoteBackupSizeBytes = prefs.remoteBackupSizeBytes,
+                    )
+                Result.success(uploaded)
+            } catch (e: CancellationException) {
+                _state.value = _state.value.copy(isBackingUp = false)
+                throw e
+            } catch (e: DriveConsentRequiredException) {
+                _state.value = _state.value.copy(isBackingUp = false)
+                Result.failure(e)
+            } catch (e: Exception) {
+                val message = e.message ?: "Google Drive backup failed."
+                prefs.lastError = message
+                _state.value = _state.value.copy(isBackingUp = false, lastError = message)
+                Result.failure(e)
+            } finally {
+                tempFile.delete()
+            }
+        }
+    }
+
+    suspend fun restoreFromDriveNow(
+        context: Context,
+        database: MusicDatabase,
+        accountOverride: Account? = null,
+    ): Result<Unit> {
+        val appContext = context.applicationContext
+        val prefs = MulicDriveSyncPrefs(appContext)
+        if (prefs.connectedEmail == null) {
+            return Result.failure(IllegalStateException("No Google Drive account connected."))
+        }
+        return syncMutex.withLock {
+            _state.value = _state.value.copy(isRestoringBackup = true, lastError = null)
+            val tempFile = File(appContext.cacheDir, "restore-${MulicDriveAppDataClient.PRIMARY_BACKUP_FILE_NAME}")
+            try {
+                val files = MulicDriveAppDataClient.listFiles(appContext, accountOverride)
+                val backupFile =
+                    files.firstOrNull { it.name == MulicDriveAppDataClient.PRIMARY_BACKUP_FILE_NAME }
+                        ?: throw IOException(getString(Res.string.mulic_drive_restore_none))
+                prefs.remoteBackupModifiedTime = backupFile.modifiedTime
+                prefs.remoteBackupSizeBytes = backupFile.sizeBytes ?: 0L
+                MulicDriveAppDataClient.downloadFileToFile(appContext, backupFile.id, tempFile, accountOverride)
+                BackupRestoreManager(appContext, database).restore(tempFile).getOrThrow()
+                _state.value =
+                    _state.value.copy(
+                        isRestoringBackup = false,
+                        lastError = null,
+                        remoteBackupModifiedTime = prefs.remoteBackupModifiedTime,
+                        remoteBackupSizeBytes = prefs.remoteBackupSizeBytes,
+                    )
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                _state.value = _state.value.copy(isRestoringBackup = false)
+                throw e
+            } catch (e: DriveConsentRequiredException) {
+                _state.value = _state.value.copy(isRestoringBackup = false)
+                Result.failure(e)
+            } catch (e: Exception) {
+                val message = e.message ?: "Google Drive restore failed."
+                prefs.lastError = message
+                _state.value = _state.value.copy(isRestoringBackup = false, lastError = message)
+                Result.failure(e)
+            } finally {
+                tempFile.delete()
             }
         }
     }

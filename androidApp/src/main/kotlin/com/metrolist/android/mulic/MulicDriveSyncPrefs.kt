@@ -50,6 +50,18 @@ internal class MulicDriveSyncPrefs(
             if (!current.containsAll(keys)) prefs.edit { putStringSet(KEY_DELETED_KEYS, current + keys) }
         }
 
+    var remoteBackupModifiedTime: String?
+        get() = prefs.getString(KEY_REMOTE_BACKUP_MODIFIED, null)?.takeIf(String::isNotBlank)
+        set(value) {
+            prefs.edit {
+                if (value.isNullOrBlank()) remove(KEY_REMOTE_BACKUP_MODIFIED) else putString(KEY_REMOTE_BACKUP_MODIFIED, value)
+            }
+        }
+
+    var remoteBackupSizeBytes: Long
+        get() = prefs.getLong(KEY_REMOTE_BACKUP_SIZE, 0L)
+        set(value) = prefs.edit { putLong(KEY_REMOTE_BACKUP_SIZE, value) }
+
     val deviceId: String
         get() {
             val existing = prefs.getString(KEY_DEVICE_ID, null)
@@ -69,5 +81,7 @@ internal class MulicDriveSyncPrefs(
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_DELETED_KEYS = "deleted_keys"
+        const val KEY_REMOTE_BACKUP_MODIFIED = "remote_backup_modified_time"
+        const val KEY_REMOTE_BACKUP_SIZE = "remote_backup_size_bytes"
     }
 }

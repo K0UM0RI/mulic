@@ -322,6 +322,8 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
           LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+          MULIC_DRIVE_DESKTOP_CLIENT_ID: ${{ secrets.MULIC_DRIVE_DESKTOP_CLIENT_ID }}
+          MULIC_DRIVE_DESKTOP_CLIENT_SECRET: ${{ secrets.MULIC_DRIVE_DESKTOP_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           rm -f "$PACKAGE_ZIP"

@@ -861,11 +861,29 @@ val generateBuildConfig =
         require(sentryDsn.isEmpty() || sentryDsn.matches(Regex("""https?://\w+(:\w+)?@[\w.-]+(:\d+)?(/[\w.-]+)*/\d+"""))) {
             "SENTRY_DSN is not a valid Sentry DSN"
         }
+        val mulicDriveDesktopClientId =
+            providers
+                .gradleProperty("MULIC_DRIVE_DESKTOP_CLIENT_ID")
+                .filter { it.isNotBlank() }
+                .orElse(providers.environmentVariable("MULIC_DRIVE_DESKTOP_CLIENT_ID").filter { it.isNotBlank() })
+                .orElse(providers.provider { localProperties.getProperty("MULIC_DRIVE_DESKTOP_CLIENT_ID").orEmpty() })
+                .get()
+                .trim()
+        val mulicDriveDesktopClientSecret =
+            providers
+                .gradleProperty("MULIC_DRIVE_DESKTOP_CLIENT_SECRET")
+                .filter { it.isNotBlank() }
+                .orElse(providers.environmentVariable("MULIC_DRIVE_DESKTOP_CLIENT_SECRET").filter { it.isNotBlank() })
+                .orElse(providers.provider { localProperties.getProperty("MULIC_DRIVE_DESKTOP_CLIENT_SECRET").orEmpty() })
+                .get()
+                .trim()
         inputs.property("lastFmKey", buildsFoss.map { if (it) committedLastFmKey else lastFmKey })
         inputs.property("lastFmSecret", buildsFoss.map { if (it) committedLastFmSecret else lastFmSecret })
         inputs.property("lyprioBaseUrl", buildsFoss.map { if (it) "" else lyprioBaseUrl })
         inputs.property("lyprioHmacKey", buildsFoss.map { if (it) "" else lyprioHmacKey })
         inputs.property("sentryDsn", buildsFoss.map { if (it) "" else sentryDsn })
+        inputs.property("mulicDriveDesktopClientId", buildsFoss.map { if (it) "" else mulicDriveDesktopClientId })
+        inputs.property("mulicDriveDesktopClientSecret", buildsFoss.map { if (it) "" else mulicDriveDesktopClientSecret })
         inputs.property("appVersion", appVersion)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 
@@ -892,6 +910,8 @@ val generateBuildConfig =
                     const val LYPRIO_BASE_URL = "${inputs.properties["lyprioBaseUrl"]}"
                     const val LYPRIO_HMAC_KEY = "${inputs.properties["lyprioHmacKey"]}"
                     const val SENTRY_DSN = "${inputs.properties["sentryDsn"]}"
+                    const val MULIC_DRIVE_DESKTOP_CLIENT_ID = "${inputs.properties["mulicDriveDesktopClientId"]}"
+                    const val MULIC_DRIVE_DESKTOP_CLIENT_SECRET = "${inputs.properties["mulicDriveDesktopClientSecret"]}"
                     const val APP_VERSION = "${inputs.properties["appVersion"]}"
                     const val BUNDLED_LANGUAGE_TAGS = "${inputs.properties["bundledLanguageTags"]}"
                     const val DEBUG = ${inputs.properties["debug"]}

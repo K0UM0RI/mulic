@@ -174,3 +174,7 @@
 -dontwarn ai.onnxruntime.**
 
 -keepattributes Exceptions,InnerClasses,Signature,EnclosingMethod,*Annotation*
+
+# Mulic desktop & shared sync models.
+-keep class com.metrolist.desktop.mulic.** { *; }
+-keep class com.metrolist.shared.mulic.** { *; }

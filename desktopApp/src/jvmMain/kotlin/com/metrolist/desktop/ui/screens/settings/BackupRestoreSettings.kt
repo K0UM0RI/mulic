@@ -788,6 +788,11 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     ),
             )
 
+            MulicDesktopCloudSyncSection(
+                database = database,
+                colorScheme = colorScheme,
+            )
+
             status?.let {
                 Text(
                     it,
