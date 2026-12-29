@@ -69,6 +69,7 @@ class MulicDriveStatsSyncWorker(
                         Constraints
                             .Builder()
                             .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .setRequiresBatteryNotLow(true)
                             .build(),
                     ).build()
             workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)

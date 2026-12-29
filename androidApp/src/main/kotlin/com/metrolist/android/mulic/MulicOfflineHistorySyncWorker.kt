@@ -39,6 +39,7 @@ class MulicOfflineHistorySyncWorker(
             if (MulicOfflineHistoryBridge.pendingCount() > 0) {
                 Result.retry()
             } else {
+                cancelPeriodic(applicationContext)
                 Result.success()
             }
         }
@@ -87,20 +88,31 @@ class MulicOfflineHistorySyncWorker(
                 .enqueueUniquePeriodicWork(PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
+        fun cancelPeriodic(context: Context) {
+            WorkManager
+                .getInstance(context.applicationContext)
+                .cancelUniqueWork(PERIODIC_WORK_NAME)
+        }
+
         fun observeAndSchedule(
             context: Context,
             scope: CoroutineScope,
         ) {
             if (!MulicFeatures.OFFLINE_YOUTUBE_HISTORY_SYNC) return
             val appContext = context.applicationContext
-            schedulePeriodic(appContext)
             if (MulicOfflineHistoryBridge.pendingCount() > 0) {
+                schedulePeriodic(appContext)
                 enqueueWhenOnline(appContext)
+            } else {
+                cancelPeriodic(appContext)
             }
             scope.launch {
                 MulicOfflineHistoryBridge.changes.collect {
                     if (MulicOfflineHistoryBridge.pendingCount() > 0) {
+                        schedulePeriodic(appContext)
                         enqueueWhenOnline(appContext)
+                    } else {
+                        cancelPeriodic(appContext)
                     }
                 }
             }
