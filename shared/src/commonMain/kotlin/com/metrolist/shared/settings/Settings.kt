@@ -36,6 +36,7 @@ import com.metrolist.shared.constants.AndroidLastStorageAuditKey
 import com.metrolist.shared.constants.AndroidLastTrackedPlaylistSyncKey
 import com.metrolist.shared.constants.AndroidRefreshRateModeKey
 import com.metrolist.shared.constants.AndroidStorageAuditLocationKey
+import com.metrolist.shared.constants.AndroidWidgetLastStateJsonKey
 import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
 import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
@@ -852,6 +853,7 @@ class Settings(
     var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
     var androidStorageAuditLocation by preference(AndroidStorageAuditLocationKey, "")
     var androidLastTrackedPlaylistSync by preference(AndroidLastTrackedPlaylistSyncKey, 0L)
+    var androidWidgetLastStateJson by preference(AndroidWidgetLastStateJsonKey, "")
     var mixedPlaylistsJson by preference(MixedPlaylistsJsonKey, "")
 
     var checkForUpdates by preference(true)
@@ -1749,6 +1751,7 @@ class Settings(
                     "appleMusicArtistCacheJson",
                     LastFmArtistCacheJsonKey,
                     LastFmPhotoCacheJsonKey,
+                    AndroidWidgetLastStateJsonKey,
                     AutoBackupEnabledKey,
                     AutoBackupFrequencyKey,
                     AutoBackupLastSuccessEpochKey,
