@@ -46,3 +46,5 @@ abstract class MulicWidgetReceiver :
 class MulicMiniWidgetReceiver : MulicWidgetReceiver()
 
 class MulicCoverWidgetReceiver : MulicWidgetReceiver()
+
+class MulicDotWidgetReceiver : MulicWidgetReceiver()
