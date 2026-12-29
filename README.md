@@ -34,6 +34,7 @@ Mulic keeps upstream Metrolist's YouTube Music playback engine and Material 3 de
 ### Shared (Android & Windows)
 
 - **True Shuffle & Offline-Aware Queues:** Unbiased Fisher-Yates shuffle with repeat avoidance and instant offline playlist loading.
+- **1-Tap Offline Mode & Offline History Replay:** Quick offline toggle in the top bar; queued offline listens replay to YouTube Music automatically when back online so Recap and recommendations stay accurate.
 - **Reworked Player & Sleep Timer:** Streamlined player transport row with 1-tap Add to Playlist, plus 1-tap sleep timer presets with fade-out enabled by default.
 - **Appearance & Customization:** Toggle to disable Material Expressive squiggly shapes across the app, organized settings subpages, and Spotify-style library filter order.
 - **Privacy-First & Self-Updating:** Upstream Sentry crash telemetry disabled; in-app update checks pointed at `K0UM0RI/mulic`.
@@ -41,7 +42,6 @@ Mulic keeps upstream Metrolist's YouTube Music playback engine and Material 3 de
 ### Android-Specific
 
 - **Home Screen Widgets:** Skinny `4×1` Material You Mini Player, tap-to-play `2×2` Song Cover widget, monochrome Dot Matrix widget, and `4×2` player with shuffle & repeat controls.
-- **Offline YouTube History Replay:** Queues offline listens and replays watch-history pings when back online so Recap and recommendations stay accurate.
 - **Private Google Drive Stats Sync:** Syncs listening stats to Google Drive's hidden `appDataFolder` (`drive.appdata`) using native Google account selection with zero embedded secrets.
 - **Battery & Background Efficiency:** Offload polling backoff, lifecycle-aware collectors, installed-widget IPC short-circuiting, and battery/storage-aware WorkManager sync constraints.
 

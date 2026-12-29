@@ -98,6 +98,7 @@ import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.input.desktopScrollConfig
 import com.metrolist.desktop.input.desktopSmoothWheelStep
 import com.metrolist.desktop.input.initializeLinuxX11Threading
+import com.metrolist.desktop.mulic.MulicDesktopOfflineHistorySync
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
@@ -1399,6 +1400,7 @@ private fun runDesktopApp(args: Array<String>) {
         if (ComposeTrayManager.isHiddenAtStart) startup.frameDrawn(backendReady = true)
         startup.appFrame.await()
         DesktopAutomaticBackupScheduler.start(applicationScope)
+        MulicDesktopOfflineHistorySync.start(applicationScope)
         applicationScope.launch(Dispatchers.IO) {
             try {
                 SongCacheManager.reconcileStorage()

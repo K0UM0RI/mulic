@@ -170,6 +170,7 @@ import com.metrolist.shared.generated.resources.menu_repeat_off
 import com.metrolist.shared.generated.resources.menu_repeat_one
 import com.metrolist.shared.generated.resources.menu_shuffle_off
 import com.metrolist.shared.generated.resources.menu_shuffle_on
+import com.metrolist.shared.generated.resources.mulic_offline_mode_toggle
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -189,7 +190,9 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
+import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.ui.components.PlayerControlColors
@@ -201,6 +204,7 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import org.jetbrains.compose.resources.stringResource
 
 val LocalCaptionBarInsets = staticCompositionLocalOf { WindowInsets(0) }
@@ -244,6 +248,7 @@ fun DesktopWindowScope.CustomTitleBar(
                     onForward = onForward,
                 )
                 DevtoolsButton(colorScheme)
+                OfflineModeButton(colorScheme)
             },
             center = {
                 if (hideSearch) {
@@ -337,6 +342,7 @@ fun DesktopWindowScope.TopBarWithPlayer(
                     onForward = onForward,
                 )
                 DevtoolsButton(colorScheme)
+                OfflineModeButton(colorScheme)
                 if (showSearchInTopBar) {
                     IconButton(
                         onClick = { UiState.showFloatingSearch = true },
@@ -871,6 +877,29 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
             contentDescription = stringResource(Res.string.cd_devtools),
             modifier = Modifier.size(20.dp),
             tint = colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun OfflineModeButton(colorScheme: ColorScheme) {
+    if (!MulicFeatures.SPOTIFY_LAYOUT) return
+    val offlineActive = Settings.shared.offlineMode != OfflineMode.OFF
+
+    IconButton(
+        onClick = {
+            val next = if (offlineActive) OfflineMode.OFF else OfflineMode.NO_INTERNET
+            Settings.shared.offlineMode = next
+            PlaybackNetworkStateStore.setOfflineMode(next)
+        },
+        modifier = Modifier.size(40.dp),
+        shapes = IconButtonDefaults.shapes(),
+    ) {
+        Icon(
+            MetrolistIcons.Outlined.CloudOff,
+            contentDescription = stringResource(Res.string.mulic_offline_mode_toggle),
+            modifier = Modifier.size(20.dp),
+            tint = if (offlineActive) colorScheme.primary else colorScheme.onSurfaceVariant,
         )
     }
 }
