@@ -174,6 +174,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "playerType",
                         "playerActionsAtBottom",
                         "playerThumbnailStyle",
+                        "compactPlayerControls",
                         "roundedPlayButton",
                         "monochromePlayerControls",
                         "immersivePlayer",
