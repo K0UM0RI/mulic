@@ -47,7 +47,9 @@ internal fun renderMiniWidget(
             return@apply
         }
 
-        val compactHeight = height < COMPACT_HEIGHT_DP
+        val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
+        val titleMinHeight = 12f + 38f + 2f + 16f * fontScale
+        val compactHeight = cardHeight < titleMinHeight
         val vPadPx = context.dpToPx(if (compactHeight) COMPACT_CONTENT_PADDING_DP else CONTENT_PADDING_DP)
         val hPadPx = context.dpToPx(8f)
         setViewPadding(R.id.mulic_mini_content, hPadPx, vPadPx, hPadPx, vPadPx)
@@ -55,12 +57,13 @@ internal fun renderMiniWidget(
         setImageViewBitmap(R.id.mulic_mini_artwork, getCookie9Bitmap(source))
         setImageViewBitmap(R.id.mulic_mini_play_background, cookie12MaskBitmap())
 
-        val showTitle = width >= TITLE_MIN_WIDTH_DP && !compactHeight
+        val showMedium = width >= TITLE_MIN_WIDTH_DP
         val showFull = width >= FULL_MIN_WIDTH_DP
+        val showTitle = showMedium && !compactHeight
         setViewVisibility(R.id.mulic_mini_title, if (showTitle) View.VISIBLE else View.GONE)
         setViewVisibility(R.id.mulic_mini_shuffle, if (showFull) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.mulic_mini_previous, if (showTitle) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.mulic_mini_like, if (showTitle) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.mulic_mini_previous, if (showMedium) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.mulic_mini_like, if (showMedium) View.VISIBLE else View.GONE)
 
         val header =
             if (showFull && frame.state.artist.isNotBlank()) {
