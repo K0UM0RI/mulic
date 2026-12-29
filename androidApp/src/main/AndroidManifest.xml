@@ -385,6 +385,19 @@
         </receiver>
 
         <receiver
+            android:name="com.metrolist.android.mulic.widget.MulicCoverWidgetReceiver"
+            android:exported="true"
+            android:label="@string/mulic_cover_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mulic_cover_widget_info" />
+        </receiver>
+
+        <receiver
             android:name="com.metrolist.android.widget.MusicWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_music_player">

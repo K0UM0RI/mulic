@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A vector so the corners scale with the badge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="52dp"
+    android:height="52dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="@color/mulic_widget_accent"
+        android:pathData="M13,0h14a13,13 0 0 1 13,13v14a13,13 0 0 1 -13,13h-14a13,13 0 0 1 -13,-13v-14a13,13 0 0 1 13,-13z" />
+</vector>
