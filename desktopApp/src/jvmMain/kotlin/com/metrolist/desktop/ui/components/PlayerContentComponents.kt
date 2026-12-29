@@ -112,6 +112,7 @@ import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.CompactPlayerTransportControls
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.DesktopPlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.LiveBadge
@@ -543,6 +544,31 @@ fun PlayerTransportControls(
             iconSize = 64.dp,
             playIconSize = 72.dp,
             spacing = 28.dp,
+            modifier = modifier.playerControlAlpha(),
+        )
+    } else if (Settings.shared.compactPlayerControls) {
+        val currentTrack = PlayerState.currentTrack
+        val isLiked = currentTrack?.let { SongLikeState.isLikedAsState(it.id) } == true
+        CompactPlayerTransportControls(
+            isPlaying = isPlaying,
+            isLoading = PlayerState.isPlaybackLoading,
+            isLiked = isLiked,
+            onToggleLike = { currentTrack?.let { PlayerState.toggleLike(it) } },
+            onSkipPrevious =
+                if (PlayerState.canSkipPrevious) {
+                    { PlayerState.skipPrevious() }
+                } else {
+                    null
+                },
+            onTogglePlay = { PlayerState.togglePlay() },
+            onSkipNext = { PlayerState.skipNext() },
+            onAddToPlaylist =
+                currentTrack?.let { song ->
+                    { PlayerState.showAddToPlaylistSong = song }
+                },
+            iconTint = MaterialTheme.colorScheme.onSurface,
+            playContainerColor = MaterialTheme.colorScheme.primary,
+            playContentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = modifier.playerControlAlpha(),
         )
     } else {

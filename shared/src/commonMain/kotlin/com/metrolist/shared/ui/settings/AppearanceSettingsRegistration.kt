@@ -386,6 +386,27 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.desktop_minimize_to_tray_desc),
                     checked = settings.minimizeToTrayOnClose,
                 ) { settings.minimizeToTrayOnClose = it }
+                if (host.supportsLaunchAtStartup) {
+                    switch(
+                        id = "launchAtStartup",
+                        title = stringResource(Res.string.mulic_launch_at_startup),
+                        description = stringResource(Res.string.mulic_launch_at_startup_desc),
+                        checked = settings.launchAtStartup,
+                    ) {
+                        settings.launchAtStartup = it
+                        host.onStartupSettingsChanged(it, settings.launchMinimizedToTray)
+                    }
+                    switch(
+                        id = "launchMinimizedToTray",
+                        title = stringResource(Res.string.mulic_launch_minimized_to_tray),
+                        description = stringResource(Res.string.mulic_launch_minimized_to_tray_desc),
+                        checked = settings.launchMinimizedToTray,
+                        enabled = settings.launchAtStartup,
+                    ) {
+                        settings.launchMinimizedToTray = it
+                        host.onStartupSettingsChanged(settings.launchAtStartup, it)
+                    }
+                }
                 switch(
                     id = "desktopTrayToggleOnClick",
                     title = stringResource(Res.string.desktop_tray_toggle_on_click),
@@ -802,14 +823,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     ) { settings.immersivePlayer = it }
                 }
                 if (selectedPlayerType == PlayerType.MODERN) {
-                    if (host.platform != SettingsPlatform.DESKTOP) {
-                        switch(
-                            id = "compactPlayerControls",
-                            title = stringResource(Res.string.compact_player_controls),
-                            description = stringResource(Res.string.compact_player_controls_description),
-                            checked = settings.compactPlayerControls,
-                        ) { settings.compactPlayerControls = it }
-                    }
+                    switch(
+                        id = "compactPlayerControls",
+                        title = stringResource(Res.string.compact_player_controls),
+                        description = stringResource(Res.string.compact_player_controls_description),
+                        checked = settings.compactPlayerControls,
+                    ) { settings.compactPlayerControls = it }
                     switch(
                         id = "roundedPlayButton",
                         title = stringResource(Res.string.use_rounded_rect_play_button),

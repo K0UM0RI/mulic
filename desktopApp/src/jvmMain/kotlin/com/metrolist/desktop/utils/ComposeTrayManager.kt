@@ -17,6 +17,9 @@ import com.metrolist.desktop.window.IconResources
 import com.metrolist.desktop.window.runOnDesktopUiThread
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.logo
+import com.metrolist.shared.generated.resources.mulic_tray_offline_mode_off
+import com.metrolist.shared.generated.resources.mulic_tray_offline_mode_on
+import com.metrolist.shared.generated.resources.mulic_tray_quit
 import com.metrolist.shared.generated.resources.tray_by
 import com.metrolist.shared.generated.resources.tray_hide_miniplayer
 import com.metrolist.shared.generated.resources.tray_hide_window
@@ -24,7 +27,6 @@ import com.metrolist.shared.generated.resources.tray_next_track
 import com.metrolist.shared.generated.resources.tray_pause
 import com.metrolist.shared.generated.resources.tray_play
 import com.metrolist.shared.generated.resources.tray_previous_track
-import com.metrolist.shared.generated.resources.tray_quit_metrolist
 import com.metrolist.shared.generated.resources.tray_settings
 import com.metrolist.shared.generated.resources.tray_show_miniplayer
 import com.metrolist.shared.generated.resources.tray_show_window
@@ -32,10 +34,12 @@ import com.metrolist.shared.generated.resources.tray_tooltip_paused
 import com.metrolist.shared.generated.resources.tray_tooltip_playing
 import com.metrolist.shared.generated.resources.tray_unknown
 import com.metrolist.shared.generated.resources.tray_unknown_title
+import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import dev.nucleusframework.window.tao.TaoWindow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -225,8 +229,18 @@ object ComposeTrayManager {
         val strShowMiniplayer = stringResource(Res.string.tray_show_miniplayer)
         val strHideMiniplayer = stringResource(Res.string.tray_hide_miniplayer)
         val strSettings = stringResource(Res.string.tray_settings)
-        val strQuitMetrolist = stringResource(Res.string.tray_quit_metrolist)
+        val strQuitMulic = stringResource(Res.string.mulic_tray_quit)
+        val strOfflineModeOn = stringResource(Res.string.mulic_tray_offline_mode_on)
+        val strOfflineModeOff = stringResource(Res.string.mulic_tray_offline_mode_off)
         val strTrayByTemplate = stringResource(Res.string.tray_by)
+        val showOfflineToggle = Settings.shared.showTopBarOfflineToggle
+        val offlineActive = Settings.shared.offlineMode != OfflineMode.OFF
+        val offlineToggleLabel = if (offlineActive) strOfflineModeOn else strOfflineModeOff
+        val onToggleOfflineMode: () -> Unit = {
+            val next = if (offlineActive) OfflineMode.OFF else OfflineMode.NO_INTERNET
+            Settings.shared.offlineMode = next
+            PlaybackNetworkStateStore.setOfflineMode(next)
+        }
 
         val tooltip =
             currentTrack?.let { track ->
@@ -310,6 +324,9 @@ object ComposeTrayManager {
 
                         Item(text = windowToggleLabel, onClick = { toggleWindow() })
                         Item(text = miniplayerToggleLabel, onClick = { toggleMiniplayer() })
+                        if (showOfflineToggle) {
+                            Item(text = offlineToggleLabel, onClick = onToggleOfflineMode)
+                        }
                         Separator()
                         Item(
                             text = strSettings,
@@ -321,7 +338,7 @@ object ComposeTrayManager {
                             },
                         )
                         Separator()
-                        Item(text = strQuitMetrolist, onClick = { onQuit?.invoke() })
+                        Item(text = strQuitMulic, onClick = { onQuit?.invoke() })
                     },
                 )
             }
@@ -375,6 +392,9 @@ object ComposeTrayManager {
 
                     Item(label = windowToggleLabel) { toggleWindow() }
                     Item(label = miniplayerToggleLabel) { toggleMiniplayer() }
+                    if (showOfflineToggle) {
+                        Item(label = offlineToggleLabel) { onToggleOfflineMode() }
+                    }
                     Divider()
                     Item(label = strSettings) {
                         UiState.showSettings = true
@@ -383,7 +403,7 @@ object ComposeTrayManager {
                         }
                     }
                     Divider()
-                    Item(label = strQuitMetrolist) { onQuit?.invoke() }
+                    Item(label = strQuitMulic) { onQuit?.invoke() }
                 },
             )
         }

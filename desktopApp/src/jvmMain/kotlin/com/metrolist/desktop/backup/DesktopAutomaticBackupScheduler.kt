@@ -1,6 +1,8 @@
 package com.metrolist.desktop.backup
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.desktop.mulic.MulicDesktopDrivePrefs
+import com.metrolist.desktop.mulic.MulicDesktopDriveSyncManager
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.backup.AutoBackupFrequency
 import com.metrolist.shared.backup.defaultBackupFilename
@@ -8,6 +10,7 @@ import com.metrolist.shared.backup.isAutoBackupDue
 import com.metrolist.shared.mulic.MulicConfig
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,6 +80,26 @@ object DesktopAutomaticBackupScheduler {
                                     "AutomaticBackup",
                                     "Could not prune automatic backups: ${pruneResult.exceptionOrNull()?.message ?: "Unknown error"}",
                                 )
+                            }
+                            if (settings.autoDriveBackupEnabled &&
+                                MulicDesktopDrivePrefs.connectedEmail != null &&
+                                PlaybackNetworkStateStore.current.connected
+                            ) {
+                                val driveResult =
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { MulicDesktopDriveSyncManager.backupToDriveNow() }
+                                            .getOrElse { Result.failure(it) }
+                                    }
+                                driveResult
+                                    .onSuccess {
+                                        AppLogger.info("AutomaticBackup", "Automatic Google Drive backup uploaded")
+                                    }.onFailure { error ->
+                                        AppLogger.warning(
+                                            "AutomaticBackup",
+                                            "Automatic Google Drive backup failed: ${error.message ?: "Unknown error"}",
+                                            error,
+                                        )
+                                    }
                             }
                         } else {
                             AppLogger.warning(
