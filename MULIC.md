@@ -1,11 +1,12 @@
 # Mulic (Metrolist Fork)
 
-Mulic is a personalized Android fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist) designed to stay easy to rebase/merge with upstream YouTube API fixes.
+Mulic is a personalized Android and Windows desktop fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist) designed to stay easy to rebase/merge with upstream YouTube API fixes.
 
 ## Identity & Layout
 
 - **App Name:** `Mulic` (`Mulic Debug` for debug builds)
-- **Package ID (`applicationId`):** `com.koumori.mulic`
+- **Android Package ID (`applicationId`):** `com.koumori.mulic` (`Mulic.apk`)
+- **Windows Desktop Identity:** App ID `com.koumori.mulic.desktop` · AUMID `Mulic.Desktop` (`Mulic-Desktop-Windows.zip`)
 - **Upstream `namespace`:** kept as `com.metrolist.android` to avoid churn during merges
 - **Working Branch:** `mulic`
 - **Upstream Remote:** `upstream` → `https://github.com/MetrolistGroup/Metrolist.git`
@@ -13,7 +14,7 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 - **Landing Page & Legal:** [k0um0ri.github.io/mulic](https://k0um0ri.github.io/mulic/) ([Privacy](https://k0um0ri.github.io/mulic/privacy.html) · [Terms](https://k0um0ri.github.io/mulic/terms.html))
 - **Latest Signed Release:** [v14.2.10](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.10) (`Mulic.apk`)
 - **Isolated Mulic Code:** `shared/src/commonMain/kotlin/com/metrolist/shared/mulic/` (`MulicConfig.kt`)
-- **In-App Updater:** points to `K0UM0RI/mulic` GitHub Releases (`Mulic.apk`)
+- **In-App Updater:** points to `K0UM0RI/mulic` GitHub Releases (`Mulic.apk` on Android, `DesktopUpdateManager` on Windows)
 - **Crash Reporting:** upstream Sentry telemetry disabled (`includeCrashReporting = false`)
 
 ## Roadmap
@@ -24,6 +25,7 @@ Mulic is a personalized Android fork of [Metrolist](https://github.com/Metrolist
 4. **Phase 4 (Done):** Offline YouTube watch-history queuing enabled by default + `MulicOfflineHistoryBridge` and `WorkManager` background replay worker (`MulicOfflineHistorySyncWorker`) feeding offline listens back into YTM Recap & suggestions.
 5. **Phase 5 (Done):** Custom listening stats synced to Google Drive's hidden `appDataFolder` (`drive.appdata`, native Android Google Account Picker via `play-services-auth`, zero embedded secrets, rolling snapshots, conflict-free merge + unit tests).
 6. **Performance & Battery (Done):** Audio offload background polling backoff (`PlaybackPollingPolicy` / `ExoPlaybackPlayer`), lifecycle-aware root collectors and update checks (`MetrolistApp`), installed-widget IPC short-circuit (`InstalledWidgetCache`), conditional offline history periodic sync (`MulicOfflineHistorySyncWorker`), and battery/storage WorkManager constraints (`AutomaticBackupWorker` / `MulicDriveStatsSyncWorker`).
+7. **Windows Desktop (Done):** Branded Windows x64 portable packaging (`Mulic.exe` / `Mulic-Desktop-Windows.zip`), `MulicAboutScreen`, `DesktopUpdateManager` pointed at `K0UM0RI/mulic`, and parallel CI builds in `Mulic Release (Android + Windows)`.
 
 ## Automated Update & Release Pipeline
 
@@ -51,7 +53,7 @@ Run these one-line commands from the repo root on Windows PowerShell:
   powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -SyncUpstream -TestBuildOnly
   ```
 - **1-click release from GitHub Actions (no local commands needed):**
-  Open **Actions → Mulic Android Release → Run workflow** on branch `mulic`, select `bump: patch` or `minor` (or enter `app_version`), check `publish_release: true`, and keep `commit_version: true`. CI builds and signs `Mulic.apk`, commits the updated `gradle.properties`, `docs/`, and `MULIC.md`, tags `v<X.Y.Z>`, and publishes the GitHub Release (without re-triggering a duplicate workflow run).
+  Open **Actions → Mulic Release (Android + Windows) → Run workflow** on branch `mulic`, select `bump: patch` or `minor` (or enter `app_version`), check `publish_release: true`, and keep `commit_version: true`. CI builds and signs `Mulic.apk` (plus `Mulic-Desktop-Windows.zip` when `build_windows` is enabled), commits the updated `gradle.properties`, `docs/`, and `MULIC.md`, tags `v<X.Y.Z>`, and publishes the GitHub Release (without re-triggering a duplicate workflow run).
 
 ## Upstream Sync Workflow
 
@@ -65,7 +67,7 @@ Keep Mulic-specific logic inside `com.metrolist.shared.mulic` and guard upstream
 
 ## GitHub Releases & Signing Reference
 
-`K0UM0RI/mulic` is live with only the **`Mulic Android Release`** workflow enabled and signing secrets configured. To set up a fresh fork or cut a new release:
+`K0UM0RI/mulic` is live with only the **`Mulic Release (Android + Windows)`** workflow enabled and signing secrets configured. To set up a fresh fork or cut a new release:
 
 1. **Authenticate GitHub CLI on Windows:**
    ```powershell
@@ -85,7 +87,7 @@ Keep Mulic-specific logic inside `com.metrolist.shared.mulic` and guard upstream
    git tag v14.2.10
    git push origin v14.2.10
    ```
-   Or trigger **Actions → Mulic Android Release → Run workflow** (`publish_release: false` builds and uploads the APK artifact without publishing a release).
+   Or trigger **Actions → Mulic Release (Android + Windows) → Run workflow** (`publish_release: false` builds and uploads the APK and Windows ZIP artifacts without publishing a release).
 
 ## Local OAuth SHA-1 Helper (Phase 5)
 

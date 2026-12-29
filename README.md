@@ -1,30 +1,49 @@
 <div align="center">
   <h1>Mulic</h1>
-  <p><strong>A personalized Android fork of <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a> for YouTube Music.</strong></p>
+  <p><strong>A fast, customizable YouTube Music client for Android and Windows, forked from <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a>.</strong></p>
   <p>
     <a href="https://github.com/K0UM0RI/mulic/releases/latest"><img src="https://img.shields.io/github/v/release/K0UM0RI/mulic?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/K0UM0RI/mulic?style=for-the-badge&labelColor=0d1117" alt="License" /></a>
     <a href="https://github.com/K0UM0RI/mulic/releases"><img src="https://img.shields.io/github/downloads/K0UM0RI/mulic/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
+    <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android APK" />
+    <img src="https://img.shields.io/badge/Windows-x64%20Portable-0078D6?style=for-the-badge&logo=windows&logoColor=white&labelColor=0d1117" alt="Windows x64 Portable" />
   </p>
   <p>
-    <a href="https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic.apk">Download APK</a> ·
+    <a href="https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic.apk">Download Android APK</a> ·
+    <a href="https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Desktop-Windows.zip">Download Windows ZIP</a> ·
     <a href="https://k0um0ri.github.io/mulic/">Website</a> ·
     <a href="https://k0um0ri.github.io/mulic/privacy.html">Privacy Policy</a> ·
     <a href="https://k0um0ri.github.io/mulic/terms.html">Terms of Service</a>
   </p>
 </div>
 
+## Downloads & Installation
+
+| Platform | Download | Notes |
+| :--- | :--- | :--- |
+| **Android (Universal APK)** | [`Mulic.apk`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic.apk) | Signed universal APK (`com.koumori.mulic`) with in-app self-updater. |
+| **Windows (x64 Portable)** | [`Mulic-Desktop-Windows.zip`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Desktop-Windows.zip) | Extract and run `Mulic.exe`. Includes self-contained runtime and FFmpeg; no installer required. |
+| **Checksums** | [`SHA256SUMS.txt`](https://github.com/K0UM0RI/mulic/releases/latest/download/SHA256SUMS.txt) | SHA-256 verification hashes for all release artifacts. |
+
+> **Note:** Windows builds are currently unsigned, so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway** to start the app.
+
 ## What differs from upstream Metrolist
 
-Mulic keeps upstream Metrolist's YouTube Music playback engine and Material 3 design while isolating personal tweaks so `upstream/main` merges stay small and clean:
+Mulic keeps upstream Metrolist's YouTube Music playback engine and Material 3 design while isolating personal tweaks so `upstream/main` merges stay small and clean.
 
-- **Spotify-style defaults & minimal settings:** Streamlined settings focused on YouTube Music and Spotify-like defaults (dark theme, system refresh rate, English-only UI, audio-first playback, auto-download playlist additions).
-- **1-tap Offline Mode & Sleep Timer presets:** Quick offline mode toggle and one-tap sleep timer presets with fade-out enabled by default.
-- **Offline shuffle & big-playlist handling:** Strict offline playable filtering, instant offline playlist loading, and anti-repeat shuffle start paired with upstream spread shuffle.
-- **Offline YouTube history replay:** Queues offline listens and replays them to YouTube Music when back online so Recap and recommendations stay accurate.
-- **Google Drive stats sync:** Syncs listening stats to Google Drive's hidden `appDataFolder` (`drive.appdata`) with native Android account selection and zero embedded secrets.
-- **No Sentry telemetry:** Upstream crash reporting is disabled (`includeCrashReporting = false`).
-- **In-app self-updater:** Checks and downloads signed `Mulic.apk` releases from `K0UM0RI/mulic`.
+### Shared (Android & Windows)
+
+- **True Shuffle & Offline-Aware Queues:** Unbiased Fisher-Yates shuffle with repeat avoidance and instant offline playlist loading.
+- **Reworked Player & Sleep Timer:** Streamlined player transport row with 1-tap Add to Playlist, plus 1-tap sleep timer presets with fade-out enabled by default.
+- **Appearance & Customization:** Toggle to disable Material Expressive squiggly shapes across the app, organized settings subpages, and Spotify-style library filter order.
+- **Privacy-First & Self-Updating:** Upstream Sentry crash telemetry disabled; in-app update checks pointed at `K0UM0RI/mulic`.
+
+### Android-Specific
+
+- **Home Screen Widgets:** Skinny `4×1` Material You Mini Player, tap-to-play `2×2` Song Cover widget, monochrome Dot Matrix widget, and `4×2` player with shuffle & repeat controls.
+- **Offline YouTube History Replay:** Queues offline listens and replays watch-history pings when back online so Recap and recommendations stay accurate.
+- **Private Google Drive Stats Sync:** Syncs listening stats to Google Drive's hidden `appDataFolder` (`drive.appdata`) using native Google account selection with zero embedded secrets.
+- **Battery & Background Efficiency:** Offload polling backoff, lifecycle-aware collectors, installed-widget IPC short-circuiting, and battery/storage-aware WorkManager sync constraints.
 
 ## Documentation
 
