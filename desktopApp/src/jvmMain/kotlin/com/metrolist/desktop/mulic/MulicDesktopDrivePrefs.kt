@@ -146,8 +146,8 @@ internal object MulicDesktopDrivePrefs {
                         val plain =
                             Crypt32Util.cryptUnprotectData(
                                 protectedBytes,
-                                0,
                                 DPAPI_ENTROPY.toByteArray(Charsets.UTF_8),
+                                0,
                             )
                         String(plain, Charsets.UTF_8).takeIf(String::isNotBlank)
                     }.getOrNull()
