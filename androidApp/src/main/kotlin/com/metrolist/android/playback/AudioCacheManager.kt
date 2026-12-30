@@ -318,6 +318,10 @@ class AudioCacheManager(
         activeMigrations.map { it > 0 }.stateIn(migrationScope, SharingStarted.Eagerly, false)
     private val _downloadMigrationFailed = MutableStateFlow(false)
     val downloadMigrationFailed: StateFlow<Boolean> = _downloadMigrationFailed.asStateFlow()
+
+    fun clearDownloadMigrationFailed() {
+        _downloadMigrationFailed.value = false
+    }
     internal val sabrPlaybackCache = SabrPlaybackCache()
 
     suspend fun isDownloaded(
@@ -1056,7 +1060,7 @@ class AudioCacheManager(
         }
     }
 
-    suspend fun migrateDownloadsToConfiguredLocation() =
+    suspend fun migrateDownloadsToConfiguredLocation(): Unit =
         withContext(Dispatchers.IO) {
             storageLock.all {
                 var failure: Exception? = null
@@ -1395,18 +1399,20 @@ class AudioCacheManager(
                 storedPath
             }
             val storedPath =
-                if (kind == KIND_CACHE) {
-                    storageLock.all {
-                        if (!cacheMayPublish() || database.dao().cachedAudio(song.id) != existing) return@all null
-                        check(sourceBytes <= maxBytes) { "Audio exceeds cache budget" }
-                        evictIfNeeded(sourceBytes, completedTemporaryBytes = sourceBytes, storageLocked = true)
+                (
+                    if (kind == KIND_CACHE) {
+                        storageLock.all {
+                            if (!cacheMayPublish() || database.dao().cachedAudio(song.id) != existing) return@all null
+                            check(sourceBytes <= maxBytes) { "Audio exceeds cache budget" }
+                            evictIfNeeded(sourceBytes, completedTemporaryBytes = sourceBytes, storageLocked = true)
+                            publish()
+                        }
+                    } else if (storageLocked) {
                         publish()
+                    } else {
+                        storageLock.song(song.id) { publish() }
                     }
-                } else if (storageLocked) {
-                    publish()
-                } else {
-                    storageLock.song(song.id) { publish() }
-                } ?: return
+                ) ?: return
             scanIfShared(storedPath, storedMimeType, kind, song)
             if (kind == KIND_DOWNLOAD) {
                 downloadedArtwork.retain(song.thumbnail)

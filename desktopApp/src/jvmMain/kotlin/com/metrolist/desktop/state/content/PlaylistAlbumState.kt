@@ -428,7 +428,7 @@ object PlaylistAlbumState {
                             }
                         }
                     }
-                DownloadManager.downloadAll(BlockedContent.filterSongs(songs))
+                DownloadManager.downloadPlaylist(id, BlockedContent.filterSongs(songs))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

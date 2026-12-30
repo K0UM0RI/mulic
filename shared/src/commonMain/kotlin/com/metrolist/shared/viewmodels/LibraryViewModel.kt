@@ -47,6 +47,9 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.storage.DownloadedAlbums
+import com.metrolist.shared.storage.DownloadedPlaylists
+import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.utils.normalizeForSearch
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -472,6 +475,16 @@ class LibraryViewModel(
             snapshotFlow { Settings.shared.albumFilter to Settings.shared.artistFilter }
                 .drop(1)
                 .collect { markLocalDirty(emptySet()) }
+        }
+        scope.launch {
+            snapshotFlow {
+                Triple(
+                    Settings.shared.showDownloadedCollectionsInLibrary,
+                    Settings.shared.keepDownloadedPlaylistsJson,
+                    Settings.shared.keepDownloadedAlbumsJson,
+                )
+            }.drop(1)
+                .collect { markLocalDirty(setOf(LocalLibraryCollection.PLAYLISTS, LocalLibraryCollection.ALBUMS)) }
         }
     }
 
@@ -1023,6 +1036,17 @@ class LibraryViewModel(
         albumFilter: AlbumFilter,
     ): List<AlbumItem> {
         val dao = database.dao()
+        val showDownloaded = Settings.shared.showDownloadedCollectionsInLibrary
+        val downloadedAlbumIds =
+            if (showDownloaded) {
+                downloadedKeys
+                    .asSequence()
+                    .filter { it.startsWith("album:") }
+                    .map { it.removePrefix("album:") }
+                    .toSet() + DownloadedAlbums.ids()
+            } else {
+                emptySet()
+            }
         return when (albumFilter) {
             AlbumFilter.LIKED -> {
                 val albums = items.filterIsInstance<AlbumItem>()
@@ -1030,7 +1054,7 @@ class LibraryViewModel(
                     albums
                 } else {
                     val likedIds = dao.bookmarkedAlbumIds().first().toSet()
-                    albums.filter { it.id in likedIds }
+                    albums.filter { it.id in likedIds || it.id in downloadedAlbumIds }
                 }
             }
 
@@ -1053,7 +1077,19 @@ class LibraryViewModel(
                     stored.values
                         .filter { it.album.inLibrary != null && it.album.id !in songsByAlbum }
                         .map { it.toLibraryAlbumItem() }
-                savedAlbums + legacyAlbums
+                val extraDownloadedAlbums =
+                    if (downloadedAlbumIds.isNotEmpty()) {
+                        val existingIds = (savedAlbums + legacyAlbums).mapTo(mutableSetOf()) { it.id }
+                        val missingIds = downloadedAlbumIds.filter { it !in existingIds }
+                        if (missingIds.isNotEmpty()) {
+                            dao.getAlbumsByIds(missingIds).map { it.toLibraryAlbumItem() }
+                        } else {
+                            emptyList()
+                        }
+                    } else {
+                        emptyList()
+                    }
+                savedAlbums + legacyAlbums + extraDownloadedAlbums
             }
         }
     }
@@ -1084,7 +1120,21 @@ class LibraryViewModel(
                     }
                 val storedPlaylists = dao.allPlaylists().first().filterNot { it.id in autoPlaylistIds }
                 if (groupDownloads) localDownloadedPlaylistSongIds = downloadedPlaylistSongs(dao, storedPlaylists)
-                val playlistEntities = storedPlaylists.filter { it.bookmarkedAt != null || it.isLocal }
+                val showDownloaded = Settings.shared.showDownloadedCollectionsInLibrary
+                val trackedPlaylistIds = if (showDownloaded) DownloadedPlaylists.ids() else emptySet()
+                val playlistEntities =
+                    storedPlaylists.filter { entity ->
+                        val playlistKeyId = entity.browseId ?: entity.id
+                        entity.bookmarkedAt != null ||
+                            entity.isLocal ||
+                            (
+                                showDownloaded &&
+                                    (
+                                        "playlist:$playlistKeyId" in downloadedKeys ||
+                                            trackedDownloadPlaylistId(playlistKeyId) in trackedPlaylistIds
+                                    )
+                            )
+                    }
                 val playlistStats =
                     playlistEntities
                         .takeIf { it.isNotEmpty() }
@@ -1214,7 +1264,30 @@ class LibraryViewModel(
             }
         val albums =
             if (LocalLibraryCollection.ALBUMS in collections) {
-                dao.albumsLikedByCreateDateAsc(includeSaved = !repository.canManagePlaylists()).first().map { it.toLibraryAlbumItem() }
+                val likedAlbums =
+                    dao.albumsLikedByCreateDateAsc(includeSaved = !repository.canManagePlaylists()).first().map { it.toLibraryAlbumItem() }
+                val extraDownloadedAlbums =
+                    if (Settings.shared.showDownloadedCollectionsInLibrary) {
+                        val existingIds = likedAlbums.mapTo(mutableSetOf()) { it.id }
+                        val extraIds =
+                            (
+                                downloadedKeys
+                                    .asSequence()
+                                    .filter { it.startsWith("album:") }
+                                    .map { it.removePrefix("album:") } +
+                                    DownloadedAlbums.ids().asSequence()
+                            ).filter { it !in existingIds }
+                                .distinct()
+                                .toList()
+                        if (extraIds.isNotEmpty()) {
+                            dao.getAlbumsByIds(extraIds).map { it.toLibraryAlbumItem() }
+                        } else {
+                            emptyList()
+                        }
+                    } else {
+                        emptyList()
+                    }
+                likedAlbums + extraDownloadedAlbums
             } else {
                 emptyList()
             }

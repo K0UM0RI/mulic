@@ -570,7 +570,7 @@ fun StorageSettingsScreen(
                     if (folderAccessFailed) Res.string.download_folder_access_failed else Res.string.download_migration_failed,
                 ),
             onDismiss = {
-                migrationFailed = false
+                audioCacheManager.clearDownloadMigrationFailed()
                 folderAccessFailed = false
             },
             onConfirm = {
