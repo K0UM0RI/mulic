@@ -273,11 +273,11 @@ object DesktopCrashRecovery {
             // Swing is headless under native Wayland, so save through the file portal.
             shareScope.launch {
                 val _ =
-                    runCatching { saveDesktopFile(crashLabel(Res.string.crash_share_title), "metrolist-crash", "txt")?.writeText(report) }
+                    runCatching { saveDesktopFile(crashLabel(Res.string.crash_share_title), "mulic-crash", "txt")?.writeText(report) }
             }
             return
         }
-        val chooser = JFileChooser().apply { selectedFile = File("metrolist-crash.txt") }
+        val chooser = JFileChooser().apply { selectedFile = File("mulic-crash.txt") }
         if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.writeText(report)
     }
 }

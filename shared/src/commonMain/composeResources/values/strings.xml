@@ -17,7 +17,7 @@
     <!-- Translators: Label for offline mode in content settings, dialogs and the Home top bar. -->
     <string name="offline_mode">Offline mode</string>
     <!-- Translators: Description of the offline mode setting while it is off. -->
-    <string name="offline_mode_desc">Keep Metrolist off mobile data or the internet.</string>
+    <string name="offline_mode_desc">Keep Mulic off mobile data or the internet.</string>
     <!-- Translators: Offline mode choice that uses the internet normally. -->
     <string name="offline_mode_off">Off</string>
     <!-- Translators: Offline mode choice that keeps the app off mobile data. -->
@@ -758,7 +758,7 @@
     <string name="backup_create_failed">Couldn\u0027t create backup</string>
     <!-- Translators: Error message about restore in the Backup & Restore. -->
     <string name="restore_failed">Failed to restore backup</string>
-    <string name="restore_credentials_recovering">Wait for Metrolist to recover your saved logins before restoring another backup.</string>
+    <string name="restore_credentials_recovering">Wait for Mulic to recover your saved logins before restoring another backup.</string>
 
     <!-- Translators: Imperative action label for dismiss in the playlist import and integration settings. -->
     <string name="dismiss">Dismiss</string>
@@ -834,7 +834,7 @@
     <!-- Translators: Imperative action label for enable rich presence in the Discord integration. -->
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <!-- Translators: Label for listen to metrolist in the Discord integration. -->
-    <string name="discord_listen_to_metrolist">Listen to Metrolist</string>
+    <string name="discord_listen_to_metrolist">Listen to Mulic</string>
     <!-- Translators: Supporting text beneath the login option in the Discord integration. -->
     <string name="discord_login_description">Connect your Discord account</string>
     <!-- Translators: Label for rich presence in the Discord integration. -->
@@ -844,7 +844,7 @@
     <!-- Translators: Label for button1 text default; retained for translation compatibility but not currently referenced by app code. -->
     <string name="discord_button1_text_default">Listen on YouTube Music</string>
     <!-- Translators: Label for button2 text default; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="discord_button2_text_default">Visit Metrolist</string>
+    <string name="discord_button2_text_default">Visit Mulic</string>
     <!-- Translators: Progress or status message for authorizing in the Discord integration. -->
     <string name="discord_status_authorizing">Authorizing…</string>
     <!-- Translators: Label for not initialized in the Discord integration. -->
@@ -855,7 +855,7 @@
     <!-- Translators: Error message about denied in the Discord integration. -->
     <string name="discord_error_denied">Authorization denied by Discord.</string>
     <!-- Translators: Error message about connection in the Discord integration. -->
-    <string name="discord_error_connection_failed">Could not connect to Discord. Metrolist will retry automatically.</string>
+    <string name="discord_error_connection_failed">Could not connect to Discord. Mulic will retry automatically.</string>
     <!-- Translators: Error message about no browser in the Discord integration. -->
     <string name="discord_error_no_browser">No app available to open Discord authorization.</string>
     <string name="discord_browsing">Browsing</string>
@@ -2241,7 +2241,7 @@
     <!-- Translators: Imperative action label for translation enable in the AI lyrics translation settings. -->
     <string name="ai_translation_enable">Translate lyrics</string>
     <!-- Translators: Supporting text beneath the translation enable option in the AI lyrics translation settings. -->
-    <string name="ai_translation_enable_online_description">Show lyrics in your language below the original words. Metrolist sends the words of the song to an online AI service.</string>
+    <string name="ai_translation_enable_online_description">Show lyrics in your language below the original words. Mulic sends the words of the song to an online AI service.</string>
     <!-- Translators: Option or section label for translation mode literal in the AI lyrics translation settings. -->
     <string name="ai_translation_mode_literal">Translation</string>
     <!-- Translators: Option or section label for translation mode transcribed in the AI lyrics translation settings. -->
@@ -4028,7 +4028,7 @@
     <string name="account_logout_message">You will be signed out of your YouTube Music account on this device. Downloaded and local content will remain available.</string>
     <!-- Translators: Imperative action label for sign in in the account menu. -->
     <string name="account_sign_in">Sign in</string>
-    <string name="account_windows_restore_pending">Metrolist is retrying your saved logins. If Windows still cannot decrypt them when you sign in again, Metrolist will back them up and start a new file.</string>
+    <string name="account_windows_restore_pending">Mulic is retrying your saved logins. If Windows still cannot decrypt them when you sign in again, Mulic will back them up and start a new file.</string>
     <string name="account_keyring_required">Unlock your system keyring to restore your account.</string>
     <string name="account_linux_keyring_required">To restore your account, install secret-tool (libsecret) and unlock your keyring.</string>
     <!-- Translators: Account menu message after the user closed the prompt to unlock or create the system keyring. -->
@@ -4067,7 +4067,7 @@
     <!-- Translators: Error message about login unavailable in the Spotify playlist import. -->
     <string name="spotify_login_unavailable">Spotify sign-in unavailable</string>
     <!-- Translators: Error message shown when the Windows embedded browser (Microsoft Edge WebView2) cannot start. Keep the product name "Microsoft Edge WebView2 Runtime" untranslated. -->
-    <string name="webview_runtime_unavailable">The embedded browser could not start. Install or repair Microsoft Edge WebView2 Runtime, then restart Metrolist.</string>
+    <string name="webview_runtime_unavailable">The embedded browser could not start. Install or repair Microsoft Edge WebView2 Runtime, then restart Mulic.</string>
     <!-- Translators: Error message about session read in the Spotify playlist import. -->
     <string name="spotify_session_read_failed">Could not read the Spotify session.</string>
     <!-- Translators: Imperative action label for session sign in in the Spotify playlist import. -->
@@ -5081,10 +5081,10 @@
     <!-- Translators: Imperative action label for show window in the desktop system tray. -->
     <string name="tray_show_window">Show window</string>
     <string name="desktop_minimize_to_tray">Minimize to tray</string>
-    <string name="desktop_minimize_to_tray_desc">Closing the window will minimize Metrolist to the tray instead</string>
+    <string name="desktop_minimize_to_tray_desc">Closing the window will minimize Mulic to the tray instead</string>
     <string name="desktop_tray_toggle_on_click">Hide or show on tray click</string>
-    <string name="desktop_tray_toggle_on_click_desc">Left-clicking the tray icon will open or close the Metrolist window</string>
-    <string name="desktop_tray_toggle_on_click_desc_mac">Right-clicking the tray icon will open or close the Metrolist window</string>
+    <string name="desktop_tray_toggle_on_click_desc">Left-clicking the tray icon will open or close the Mulic window</string>
+    <string name="desktop_tray_toggle_on_click_desc_mac">Right-clicking the tray icon will open or close the Mulic window</string>
     <string name="desktop_show_taskbar_progress">Show playback progress on taskbar</string>
     <string name="desktop_show_taskbar_progress_desc">Display the current track progress on the taskbar icon</string>
     <!-- Translators: Imperative action label for show miniplayer in the desktop system tray. -->
@@ -5094,12 +5094,12 @@
     <!-- Translators: Label for tray settings in the desktop system tray. -->
     <string name="tray_settings">Settings</string>
     <!-- Translators: Label for quit metrolist in the desktop system tray. -->
-    <string name="tray_quit_metrolist">Quit Metrolist</string>
+    <string name="tray_quit_metrolist">Quit Mulic</string>
 
     <!-- Desktop: Discord login -->
     <!-- Translators: Imperative action label for sign in discord in the sign-in flow. -->
     <string name="sign_in_discord">Sign in to Discord</string>
-    <string name="discord_continue_in_browser">Continue signing in to Discord in your browser. Return to Metrolist when you are done.</string>
+    <string name="discord_continue_in_browser">Continue signing in to Discord in your browser. Return to Mulic when you are done.</string>
     <string name="discord_open_browser_again">Open again</string>
     <string name="discord_browser_open_failed">The browser could not be opened. Try opening it again.</string>
     <!-- Translators: Error message about sign in unavailable in the Discord integration. -->
@@ -5361,8 +5361,8 @@
     <string name="import_status_matching_tracks_short">Matching %1$d of %2$d…</string>
     <string name="import_status_search_paused">YouTube Music is limiting searches. Checked %1$d of %2$d, waiting to continue…</string>
     <!-- Translators: Shown before importing a playlist. -->
-    <string name="import_keep_running">You can leave this screen. Please keep Metrolist running until the import finishes. Closing the app stops the import.</string>
-    <string name="import_keep_running_ios">Please keep Metrolist open until the import finishes. iOS may pause the import in the background. Closing the app stops it.</string>
+    <string name="import_keep_running">You can leave this screen. Please keep Mulic running until the import finishes. Closing the app stops the import.</string>
+    <string name="import_keep_running_ios">Please keep Mulic open until the import finishes. iOS may pause the import in the background. Closing the app stops it.</string>
     <!-- Translators: %1$d is the number of source tracks checked, %2$d the total, and %3$d the number of songs saved. -->
     <string name="import_queue_progress">Checked %1$d of %2$d songs. Saved %3$d.</string>
     <string name="import_queue_waiting">Waiting to retry. Checked %1$d of %2$d songs. Saved %3$d.</string>
@@ -5837,14 +5837,14 @@
     <string name="updates_notification_settings">Android notification settings</string>
     <string name="widget_recognizer_open_result">Open identified song</string>
     <string name="statistics_load_failed">Could not refresh statistics. Try again.</string>
-    <string name="desktop_platform_unsupported">This operating system is not supported by Metrolist. Use Windows 10 or later, macOS, or a Linux distribution other than Omarchy.</string>
-    <string name="desktop_omarchy_unsupported">Metrolist does not run on Omarchy. Use another Linux distribution, Windows 10 or later, or macOS.</string>
+    <string name="desktop_platform_unsupported">This operating system is not supported by Mulic. Use Windows 10 or later, macOS, or a Linux distribution other than Omarchy.</string>
+    <string name="desktop_omarchy_unsupported">Mulic does not run on Omarchy. Use another Linux distribution, Windows 10 or later, or macOS.</string>
     <string name="learn_more">Learn more</string>
     <string name="shortcut_toggle_expanded">Toggle expanded player</string>
-    <string name="desktop_display_unavailable">Metrolist could not connect to this session’s X display. Launch it from your desktop session with DISPLAY set.</string>
-    <string name="desktop_wayland_unavailable">Metrolist could not open its window on Wayland, and X11 is not available as a fallback. Update your graphics drivers, or sign in to an X11 session.</string>
+    <string name="desktop_display_unavailable">Mulic could not connect to this session’s X display. Launch it from your desktop session with DISPLAY set.</string>
+    <string name="desktop_wayland_unavailable">Mulic could not open its window on Wayland, and X11 is not available as a fallback. Update your graphics drivers, or sign in to an X11 session.</string>
     <!-- Translators: %1$s is a terminal command. -->
-    <string name="desktop_wayland_unavailable_flatpak">Metrolist could not open its window on Wayland, and this Flatpak cannot use X11 as a fallback. To allow X11, run this command in a terminal and start Metrolist again:\n\n%1$s</string>
+    <string name="desktop_wayland_unavailable_flatpak">Mulic could not open its window on Wayland, and this Flatpak cannot use X11 as a fallback. To allow X11, run this command in a terminal and start Mulic again:\n\n%1$s</string>
     <string name="webkit_install_hint">Embedded sign-in requires WebKitGTK 4.1 (%1$s). Install it using your system package manager.</string>
     <string name="webkit_install_command">Install it with:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage builds also use the system WebKitGTK libraries for sign-in.</string>
@@ -5877,7 +5877,7 @@
     <string name="youtube_request_refused_http">YouTube Music refused the request (HTTP %1$d). It may be limiting your network for a while. Wait a few minutes, then try again.</string>
     <string name="search_load_more_failed">Could not load more results.</string>
     <string name="discord_error_activity_rejected">Discord could not read this activity. Change your Rich Presence settings, then refresh.</string>
-    <string name="discord_error_gateway_configuration">Discord rejected the connection configuration. Update Metrolist before trying again.</string>
+    <string name="discord_error_gateway_configuration">Discord rejected the connection configuration. Update Mulic before trying again.</string>
     <string name="discord_preview_buttons_adjusted">Discord shortens long button labels and omits buttons whose links are too long. This preview shows the buttons that will be sent.</string>
     <string name="discord_presence_status_warning">When enabled, rich presence sends Online status to Discord. It may override Invisible or Do Not Disturb, including when playback stops.</string>
     <string name="discord_refresh_queued">Presence refresh queued.</string>
@@ -6248,19 +6248,19 @@
     <string name="ai_translation_failed_invalid">AI translation failed: invalid response</string>
     <string name="ai_translation_failed_incomplete">AI translation failed: incomplete response</string>
     <string name="ai_setup_summary">Read lyrics in your language. Free, no account needed.</string>
-    <string name="ai_setup_intro">Metrolist can show a translation below each line of a song. AI writes it while you listen.</string>
+    <string name="ai_setup_intro">Mulic can show a translation below each line of a song. AI writes it while you listen.</string>
     <string name="ai_setup_language">Translate into</string>
     <!-- Translators: %1$s is the name of the online AI service. -->
-    <string name="ai_setup_free_facts">It is free, and you do not need an account. Metrolist sends the words of the song to %1$s, an online AI service, which may keep them.</string>
+    <string name="ai_setup_free_facts">It is free, and you do not need an account. Mulic sends the words of the song to %1$s, an online AI service, which may keep them.</string>
     <!-- Translators: %1$d is the number of free requests per day. -->
-    <string name="ai_setup_openrouter_facts">You are signed in to OpenRouter. A free account can make about %1$d requests a day, and a long song can use more than one. Metrolist sends the words of the song to OpenRouter, which passes them to an AI company that may keep them.</string>
+    <string name="ai_setup_openrouter_facts">You are signed in to OpenRouter. A free account can make about %1$d requests a day, and a long song can use more than one. Mulic sends the words of the song to OpenRouter, which passes them to an AI company that may keep them.</string>
     <string name="ai_setup_turn_on">Turn on translation</string>
     <string name="ai_setup_checking">Checking that it works…</string>
     <string name="ai_setup_use_openrouter">Use an OpenRouter account instead</string>
     <string name="ai_setup_use_free">Use the free service without an account</string>
-    <string name="ai_setup_openrouter_intro">OpenRouter is a website that gives apps access to AI. To connect it with Metrolist:</string>
+    <string name="ai_setup_openrouter_intro">OpenRouter is a website that gives apps access to AI. To connect it with Mulic:</string>
     <string name="ai_setup_openrouter_step_open">1. Open OpenRouter in your browser and sign in, or create a free account.</string>
-    <string name="ai_setup_openrouter_step_copy">2. Allow access for Metrolist. OpenRouter then shows you a code. Copy it.</string>
+    <string name="ai_setup_openrouter_step_copy">2. Allow access for Mulic. OpenRouter then shows you a code. Copy it.</string>
     <string name="ai_setup_openrouter_step_paste">3. Come back here and paste the code.</string>
     <string name="ai_setup_openrouter_open">Open OpenRouter</string>
     <string name="ai_setup_openrouter_open_again">Open OpenRouter again</string>
@@ -6392,7 +6392,7 @@
     <string name="diagnostics_override" translatable="false">%1$s override</string>
     <string name="diagnostics_unavailable" translatable="false">unavailable</string>
     <string name="diagnostics_android" translatable="false">Android</string>
-    <string name="linux_audio_legacy_fallback">Metrolist uses PipeWire for audio on Linux. PipeWire is unavailable, so playback is using the legacy audio output. PulseAudio users can keep listening or switch to PipeWire.</string>
+    <string name="linux_audio_legacy_fallback">Mulic uses PipeWire for audio on Linux. PipeWire is unavailable, so playback is using the legacy audio output. PulseAudio users can keep listening or switch to PipeWire.</string>
     <!-- Remote API (HTTP endpoints for scripts, with an optional MCP adapter for AI assistants) -->
     <string name="remote_api_title">Remote API</string>
     <string name="settings_remote_api_overview">Let scripts and AI assistants manage playlists and playback</string>
