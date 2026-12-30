@@ -139,6 +139,7 @@ Follow this workflow when opening PRs against `MetrolistGroup/Metrolist`:
   powershell -ExecutionPolicy Bypass -File scripts\mulic_upstream_sync.ps1 -DryRun
   ```
 - Merge `upstream/main` into `mulic`, resolve conflicts by preserving isolated Mulic hooks, and verify `strings.xml` plus `git diff --check` before pushing.
+- After every upstream merge, audit deleted files and moved settings (`git diff --diff-filter=D --name-only <prev>..HEAD` and UI/settings diffs) and report any features, buttons, or settings that upstream moved or removed.
 - Never bump `appVersion` in `gradle.properties` during regular feature or fix commits.
 - Cut signed Android and Windows releases by opening Actions, selecting `Mulic Release (Android + Windows)` (`.github/workflows/mulic-release.yml`), and clicking Run workflow on branch `mulic`. The workflow bumps `gradle.properties`, builds `Mulic.apk`, `Mulic-Setup-Windows.exe`, and `SHA256SUMS.txt`, updates `docs/` and `MULIC.md`, tags `v<X.Y.Z>`, and publishes the GitHub Release.
 - Avoid running duplicate check workflows concurrently while a release workflow is already running on free runners.

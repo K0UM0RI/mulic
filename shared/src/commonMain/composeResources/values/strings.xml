@@ -6520,4 +6520,10 @@
     <string name="display_profiles_delete_message">Delete "%1$s"? This cannot be undone.</string>
     <string name="display_profiles_more_options">Profile options</string>
     <string name="mulic_menu_about">About Mulic</string>
+    <string name="mulic_download_lyrics">Download lyrics</string>
+    <string name="mulic_downloading_lyrics">Downloading lyrics…</string>
+    <string name="mulic_lyrics_downloaded_count">Downloaded lyrics for %1$d song(s)</string>
+    <string name="mulic_lyrics_already_cached">Lyrics already downloaded</string>
+    <string name="mulic_lyrics_download_failed">No lyrics found to download</string>
+    <string name="mulic_lyrics_offline_blocked">Turn off Offline mode to download lyrics</string>
 </resources>

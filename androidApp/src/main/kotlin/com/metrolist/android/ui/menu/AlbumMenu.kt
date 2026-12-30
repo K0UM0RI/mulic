@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalPlaylistAdder
+import com.metrolist.android.mulic.rememberDownloadCollectionLyricsAction
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.home_load_item_failed
 import com.metrolist.shared.model.AlbumItem
@@ -96,6 +97,7 @@ fun AlbumMenu(
             onHideFromLibrary = onHideFromLibrary,
             onExport = onExport,
             onGoToArtist = onGoToArtist,
+            additionalActions = listOf(rememberDownloadCollectionLyricsAction(loadSongs, onDismiss)),
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
         MediaMenuSheetContent(model)

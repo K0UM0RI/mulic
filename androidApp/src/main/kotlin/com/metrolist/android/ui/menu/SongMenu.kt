@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalPlaylistAdder
+import com.metrolist.android.mulic.rememberDownloadSongLyricsAction
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.utils.shareText
@@ -191,6 +192,7 @@ fun SongMenu(
             entryActions = entryActions,
             additionalActions =
                 listOfNotNull(
+                    rememberDownloadSongLyricsAction(song, onDismiss),
                     onRefetch?.let {
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Refresh,

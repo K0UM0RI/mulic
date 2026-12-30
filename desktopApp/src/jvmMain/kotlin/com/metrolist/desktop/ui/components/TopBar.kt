@@ -191,6 +191,7 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.mulic.LinearWavyProgressIndicator
 import com.metrolist.shared.mulic.LoadingIndicator
 import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
+import com.metrolist.shared.mulic.MulicOfflineModeDialog
 import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
@@ -886,13 +887,10 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
 private fun OfflineModeButton(colorScheme: ColorScheme) {
     if (!Settings.shared.showTopBarOfflineToggle) return
     val offlineActive = Settings.shared.offlineMode != OfflineMode.OFF
+    var showOfflineModeDialog by remember { mutableStateOf(false) }
 
     IconButton(
-        onClick = {
-            val next = if (offlineActive) OfflineMode.OFF else OfflineMode.NO_INTERNET
-            Settings.shared.offlineMode = next
-            PlaybackNetworkStateStore.setOfflineMode(next)
-        },
+        onClick = { showOfflineModeDialog = true },
         modifier = Modifier.size(40.dp),
         shapes = IconButtonDefaults.shapes(),
     ) {
@@ -902,6 +900,9 @@ private fun OfflineModeButton(colorScheme: ColorScheme) {
             modifier = Modifier.size(20.dp),
             tint = if (offlineActive) colorScheme.primary else colorScheme.onSurfaceVariant,
         )
+    }
+    if (showOfflineModeDialog) {
+        MulicOfflineModeDialog(onDismiss = { showOfflineModeDialog = false })
     }
 }
 

@@ -2,6 +2,7 @@ package com.metrolist.android.ui.menu
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.metrolist.android.mulic.rememberDownloadCollectionLyricsAction
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.stop_downloading
@@ -74,7 +75,7 @@ fun PlaylistMenu(
             hideFromLibraryLabel = hideFromLibraryLabel,
             onExport = onExport,
             onEdit = onEdit,
-            additionalActions = listOfNotNull(stopDownload) + additionalActions,
+            additionalActions = listOfNotNull(stopDownload, rememberDownloadCollectionLyricsAction(loadSongs, onDismiss)) + additionalActions,
             onDelete = onDelete,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {

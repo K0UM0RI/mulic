@@ -301,6 +301,7 @@ import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.mulic.MulicOfflineModeDialog
 import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.musiclink.parseExternalMusicLink
@@ -1699,12 +1700,10 @@ fun MetrolistApp(
                                                         displayedTopBarRoute in setOf(Screen.Home, Screen.Library)
                                                     ) {
                                                         val offlineActive = Settings.shared.offlineMode != OfflineMode.OFF
+                                                        var showOfflineModeDialog by remember { mutableStateOf(false) }
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
-                                                            onClick = {
-                                                                Settings.shared.offlineMode =
-                                                                    if (offlineActive) OfflineMode.OFF else OfflineMode.NO_INTERNET
-                                                            },
+                                                            onClick = { showOfflineModeDialog = true },
                                                             modifier =
                                                                 Modifier.tvFocusHighlight(
                                                                     CircleShape,
@@ -1723,6 +1722,9 @@ fun MetrolistApp(
                                                                     },
                                                                 modifier = Modifier.size(24.dp),
                                                             )
+                                                        }
+                                                        if (showOfflineModeDialog) {
+                                                            MulicOfflineModeDialog(onDismiss = { showOfflineModeDialog = false })
                                                         }
                                                     }
                                                     if (displayedTopBarRoute == Screen.Library) {

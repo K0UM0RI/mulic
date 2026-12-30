@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.metrolist.desktop.mulic.rememberDesktopDownloadLyricsAction
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
@@ -153,6 +154,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.QueuePlaylist
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.presentCollectionWithPlayCounts
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -388,7 +390,14 @@ fun SongContextMenu(
                         }
                     }
                 },
-            additionalActions = additionalActions,
+            additionalActions =
+                listOfNotNull(
+                    if (!song.isPodcast) {
+                        rememberDesktopDownloadLyricsAction({ run -> run(listOf(song)) }, onDismiss)
+                    } else {
+                        null
+                    },
+                ) + additionalActions,
         )
     }
 }
@@ -436,7 +445,9 @@ fun AlbumContextMenu(
             },
             onHideFromLibrary = onHideFromLibrary,
             onGoToArtist = ArtistState::fetchArtistData,
-            additionalActions = additionalActions,
+            additionalActions =
+                listOf(rememberDesktopDownloadLyricsAction({ run -> withMediaSongs(album, songs, run) }, onDismiss)) +
+                    additionalActions,
         )
     }
 }
@@ -641,7 +652,9 @@ fun PlaylistContextMenu(
             onSelect = onSelect,
             onEdit = onEdit,
             onDelete = onDelete,
-            additionalActions = additionalActions,
+            additionalActions =
+                listOf(rememberDesktopDownloadLyricsAction({ run -> withMediaSongs(playlist, downloadSongs, run) }, onDismiss)) +
+                    additionalActions,
         )
     }
     PopupContent(removal.pendingIds) { ids ->
