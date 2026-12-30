@@ -167,8 +167,8 @@ object MulicDesktopDriveSyncManager {
         refreshState()
     }
 
-    fun disconnect() {
-        runCatching { MulicDesktopDriveAuth.signOut() }
+    suspend fun disconnect() {
+        val token = MulicDesktopDriveAuth.signOut()
         MulicDesktopDrivePrefs.connectedEmail = null
         MulicDesktopDrivePrefs.lastError = null
         _state.value =
@@ -181,6 +181,7 @@ object MulicDesktopDriveSyncManager {
                 remoteBackupModifiedTime = MulicDesktopDrivePrefs.remoteBackupModifiedTime,
                 remoteBackupSizeBytes = MulicDesktopDrivePrefs.remoteBackupSizeBytes,
             )
+        if (!token.isNullOrBlank()) MulicDesktopDriveAuth.revoke(token)
     }
 
     suspend fun connectAndSync(
