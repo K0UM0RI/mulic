@@ -10,6 +10,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
+import com.metrolist.shared.mulic.orPlain
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,7 +83,7 @@ internal fun StatisticsShareDialog(
     val direction = LocalLayoutDirection.current
     val appName = stringResource(Res.string.app_name)
     val imageTitle = title ?: stringResource(Res.string.statistics)
-    val logoShape = if (logo != null) MaterialShapes.Cookie9Sided.toPolygonShape() else null
+    val logoShape = if (logo != null) MaterialShapes.Cookie9Sided.orPlain().toPolygonShape() else null
     val sections =
         listOf(
             stringResource(Res.string.statistics_top_tracks) to state.tracks,

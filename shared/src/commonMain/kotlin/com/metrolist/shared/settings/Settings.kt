@@ -1888,6 +1888,7 @@ class Settings(
                     AutoBackupEnabledKey,
                     AutoBackupFrequencyKey,
                     AutoBackupLastSuccessEpochKey,
+                    AutoDriveBackupEnabledKey,
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         val syncExcludedKeys: Set<String> =

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
+import com.metrolist.shared.mulic.orPlain
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
@@ -121,7 +122,7 @@ private fun WrappedHomeCardContent(
                     Modifier
                         .matchParentSize()
                         .turn { turn.value }
-                        .background(badge, MaterialShapes.SoftBurst.toPolygonShape()),
+                        .background(badge, MaterialShapes.SoftBurst.orPlain().toPolygonShape()),
                 )
                 Text(year.takeLast(2), color = onBadge, style = wrappedLabelStyle())
             }

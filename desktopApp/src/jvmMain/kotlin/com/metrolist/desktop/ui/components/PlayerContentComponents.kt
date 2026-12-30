@@ -574,7 +574,7 @@ fun PlayerTransportControls(
                 currentTrack?.let { song ->
                     { PlayerState.showAddToPlaylistSong = song }
                 },
-            iconTint = MaterialTheme.colorScheme.onSurface,
+            iconTint = playerContentColor(),
             playContainerColor = MaterialTheme.colorScheme.primary,
             playContentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = modifier.playerControlAlpha(),

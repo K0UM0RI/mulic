@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
+import com.metrolist.shared.mulic.orPlain
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -192,7 +193,7 @@ private fun EqualizerProfileDialog(
                                 Box(
                                     Modifier.size(120.dp).background(
                                         MaterialTheme.colorScheme.secondaryContainer,
-                                        MaterialShapes.Cookie12Sided.toPolygonShape(),
+                                        MaterialShapes.Cookie12Sided.orPlain().toPolygonShape(),
                                     ),
                                     contentAlignment = Alignment.Center,
                                 ) {

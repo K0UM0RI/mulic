@@ -76,6 +76,8 @@ data class DisplayProfileSnapshot(
     val modernMiniPlayerButtons: String? = null,
     val vintageMiniPlayerButtons: String? = null,
     val wideMiniPlayerButtons: String? = null,
+    val compactPlayerControls: Boolean? = null,
+    val squigglyShapes: Boolean? = null,
 )
 
 @Serializable
@@ -183,6 +185,8 @@ object DisplayProfiles {
             modernMiniPlayerButtons = settings.modernMiniPlayerButtons,
             vintageMiniPlayerButtons = settings.vintageMiniPlayerButtons,
             wideMiniPlayerButtons = settings.wideMiniPlayerButtons,
+            compactPlayerControls = settings.compactPlayerControls,
+            squigglyShapes = settings.squigglyShapes,
         )
 
     fun apply(
@@ -294,6 +298,8 @@ object DisplayProfiles {
         } else if (hasLegacyModernButtons) {
             settings.wideMiniPlayerButtons = ""
         }
+        snapshot.compactPlayerControls?.let { settings.compactPlayerControls = it }
+        snapshot.squigglyShapes?.let { settings.squigglyShapes = it }
         settings.activeDisplayProfileId = profile.id
     }
 
@@ -495,7 +501,9 @@ object DisplayProfiles {
             (saved.expressiveMiniPlayerButtons != null && saved.expressiveMiniPlayerButtons != current.expressiveMiniPlayerButtons) ||
             (saved.modernMiniPlayerButtons != null && saved.modernMiniPlayerButtons != current.modernMiniPlayerButtons) ||
             (saved.vintageMiniPlayerButtons != null && saved.vintageMiniPlayerButtons != current.vintageMiniPlayerButtons) ||
-            (saved.wideMiniPlayerButtons != null && saved.wideMiniPlayerButtons != current.wideMiniPlayerButtons)
+            (saved.wideMiniPlayerButtons != null && saved.wideMiniPlayerButtons != current.wideMiniPlayerButtons) ||
+            (saved.compactPlayerControls != null && saved.compactPlayerControls != current.compactPlayerControls) ||
+            (saved.squigglyShapes != null && saved.squigglyShapes != current.squigglyShapes)
     }
 
     internal fun encode(profiles: List<DisplayProfile>): String = json.encodeToString(profiles)

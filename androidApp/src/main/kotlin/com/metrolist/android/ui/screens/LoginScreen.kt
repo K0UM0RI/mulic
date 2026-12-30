@@ -284,7 +284,11 @@ fun LoginScreen(
                             )
                         val consentError = outcome.exceptionOrNull() as? DriveConsentRequiredException
                         if (consentError != null) {
-                            driveConsentLauncher.launch(consentError.consentIntent)
+                            runCatching { driveConsentLauncher.launch(consentError.consentIntent) }
+                                .onFailure {
+                                    Timber.tag("LoginScreen").w(it, "Drive consent launch failed")
+                                    onNavigateBack()
+                                }
                         } else {
                             onNavigateBack()
                         }
@@ -435,23 +439,30 @@ fun LoginScreen(
                 clearFormData()
             }
             if (!isSwitchingChannel && MulicFeatures.DRIVE_APPDATA_STATS_SYNC && MulicDriveSyncPrefs(context).connectedEmail == null) {
-                val silent = MulicDriveAppDataClient.trySilentSignIn(context)
-                if (silent != null) {
-                    val outcome =
-                        MulicDriveStatsSyncManager.onAccountConnected(
-                            context,
-                            silent.email,
-                            database,
-                            accountOverride = silent.account,
-                        )
-                    val consentError = outcome.exceptionOrNull() as? DriveConsentRequiredException
-                    if (consentError != null) {
-                        driveConsentLauncher.launch(consentError.consentIntent)
+                try {
+                    val silent = MulicDriveAppDataClient.trySilentSignIn(context)
+                    if (silent != null) {
+                        val outcome =
+                            MulicDriveStatsSyncManager.onAccountConnected(
+                                context,
+                                silent.email,
+                                database,
+                                accountOverride = silent.account,
+                            )
+                        val consentError = outcome.exceptionOrNull() as? DriveConsentRequiredException
+                        if (consentError != null) {
+                            driveConsentLauncher.launch(consentError.consentIntent)
+                        } else {
+                            onNavigateBack()
+                        }
                     } else {
-                        onNavigateBack()
+                        driveSignInLauncher.launch(MulicDriveAppDataClient.buildSignInIntent(context))
                     }
-                } else {
-                    driveSignInLauncher.launch(MulicDriveAppDataClient.buildSignInIntent(context))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag("LoginScreen").w(e, "Drive sign-in handoff skipped")
+                    onNavigateBack()
                 }
             } else {
                 onNavigateBack()

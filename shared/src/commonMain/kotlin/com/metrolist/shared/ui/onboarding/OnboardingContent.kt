@@ -38,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
+import com.metrolist.shared.mulic.orPlain
+import com.metrolist.shared.mulic.squigglyShapesEnabled
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -408,7 +410,7 @@ private fun WelcomeBackdrop(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val motionEnabled = !paused && lifecycleState == Lifecycle.State.RESUMED
     val motion = remember { Animatable(0f) }
-    val morph = remember { Morph(MaterialShapes.Cookie7Sided, MaterialShapes.Cookie9Sided) }
+    val morph = remember(squigglyShapesEnabled) { Morph(MaterialShapes.Cookie7Sided.orPlain(), MaterialShapes.Cookie9Sided.orPlain()) }
     val path = remember { Path() }
     val outline = MaterialTheme.colorScheme.outlineVariant
     val accent = MaterialTheme.colorScheme.primary
