@@ -294,14 +294,16 @@ object PlaylistAlbumState {
                                 database.dao().findPlaylistEntity(id)
                                     ?: database.dao().findPlaylistEntity(id.removePrefix("VL"))
                             entity?.let {
-                                database.dao().update(
-                                    it.copy(
-                                        name = effectivePlaylist.title,
-                                        description = effectivePlaylist.description,
-                                        thumbnailUrl = playlist?.thumbnail ?: it.thumbnailUrl,
-                                        isEditable = effectivePlaylist.isEditable,
-                                    ),
-                                )
+                                if (!loadedPage.isOffline) {
+                                    database.dao().update(
+                                        it.copy(
+                                            name = effectivePlaylist.title,
+                                            description = effectivePlaylist.description,
+                                            thumbnailUrl = playlist?.thumbnail ?: it.thumbnailUrl,
+                                            isEditable = effectivePlaylist.isEditable,
+                                        ),
+                                    )
+                                }
                             }
                             entity?.bookmarkedAt != null
                         }
