@@ -14,6 +14,7 @@ Mulic is a personalized Android and Windows desktop fork of [Metrolist](https://
 - **Landing Page & Legal:** [k0um0ri.github.io/mulic](https://k0um0ri.github.io/mulic/) ([Privacy](https://k0um0ri.github.io/mulic/privacy.html) · [Terms](https://k0um0ri.github.io/mulic/terms.html))
 - **Latest Signed Release:** [v14.2.13](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.13) (`Mulic.apk`)
 - **Isolated Mulic Code:** `shared/src/commonMain/kotlin/com/metrolist/shared/mulic/` (`MulicConfig.kt`)
+- **Contributor & Fork Development Guide:** [docs/mulic-development.md](docs/mulic-development.md)
 - **In-App Updater:** points to `K0UM0RI/mulic` GitHub Releases (`Mulic.apk` on Android, `DesktopUpdateManager` on Windows)
 - **Crash Reporting:** upstream Sentry telemetry disabled (`includeCrashReporting = false`)
 
