@@ -75,6 +75,7 @@ import com.metrolist.android.widget.WidgetThemeConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmGalleryBrowser
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.backup.AutoBackupFrequency
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
@@ -420,7 +421,10 @@ class App :
                 .lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()
-                .collect(DiscordRpcManager::setForeground)
+                .collect { foreground ->
+                    DiscordRpcManager.setForeground(foreground)
+                    YouTubeSyncState.setAppForeground(foreground)
+                }
         }
         get<CoroutineScope>().launch(Dispatchers.Main.immediate) {
             // Session restore creates GlobalYouTube and its HTTP client on IO.
