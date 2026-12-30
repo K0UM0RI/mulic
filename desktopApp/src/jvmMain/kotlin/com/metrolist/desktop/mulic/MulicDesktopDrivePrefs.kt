@@ -1,5 +1,6 @@
 package com.metrolist.desktop.mulic
 
+import com.metrolist.shared.mulic.settingsEditedSince
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.sun.jna.platform.win32.Crypt32Util
@@ -136,10 +137,14 @@ internal object MulicDesktopDrivePrefs {
         props.setProperty(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(current))
     }
 
-    fun replaceSettingsTimestamps(timestamps: Map<String, Long>) =
-        update { props ->
-            props.setProperty(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(timestamps))
-        }
+    /** Stores the timestamps of a finished sync, keeping those of settings edited since it read [readBefore]. */
+    fun replaceSettingsTimestamps(
+        timestamps: Map<String, Long>,
+        readBefore: Map<String, Long>,
+    ) = update { props ->
+        val edited = decodeTimestamps(props.getProperty(KEY_SETTINGS_TIMESTAMPS)).settingsEditedSince(readBefore)
+        props.setProperty(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(timestamps + edited))
+    }
 
     private fun decodeTimestamps(raw: String?): Map<String, Long> {
         if (raw.isNullOrBlank()) return emptyMap()

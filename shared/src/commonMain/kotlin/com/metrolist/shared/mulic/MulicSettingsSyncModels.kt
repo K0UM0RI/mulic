@@ -31,7 +31,23 @@ data class MulicSettingsMergeResult(
     val toApplyLocally: List<PortableSetting>,
     val mergedTimestamps: Map<String, Long>,
     val needsUpload: Boolean,
-)
+) {
+    /**
+     * This result without the settings in [skippedKeys], which stay at their local value. They keep their timestamp from
+     * [localTimestamps], so a later sync doesn't take the unapplied remote value for a local edit and upload over it.
+     */
+    fun withoutApplying(
+        skippedKeys: Set<String>,
+        localTimestamps: Map<String, Long>,
+    ): MulicSettingsMergeResult =
+        copy(
+            toApplyLocally = toApplyLocally.filterNot { it.key in skippedKeys },
+            mergedTimestamps = mergedTimestamps - skippedKeys + localTimestamps.filterKeys { it in skippedKeys },
+        )
+}
+
+/** The settings written after [before] was read. A sync that started from [before] must leave them alone. */
+fun Map<String, Long>.settingsEditedSince(before: Map<String, Long>): Map<String, Long> = filter { (key, time) -> before[key] != time }
 
 /**
  * Pure-Kotlin per-key Last-Write-Wins (LWW) merger for syncing safe Mulic settings

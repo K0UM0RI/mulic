@@ -424,6 +424,57 @@ class MulicSettingsSyncMergerTest {
     }
 
     @Test
+    fun settingEditedDuringSyncWinsTheNextSync() {
+        val before = mapOf("themeMode" to 1_000L, "slimNavBar" to 1_000L)
+        val afterEdit = mapOf("themeMode" to 2_000L, "slimNavBar" to 1_000L, "crossfade" to 2_000L)
+
+        val edited = afterEdit.settingsEditedSince(before)
+
+        assertEquals(mapOf("themeMode" to 2_000L, "crossfade" to 2_000L), edited)
+        val next =
+            MulicSettingsSyncMerger.merge(
+                local = PortableSettings(entries = listOf(PortableSetting("themeMode", SettingType.INT, "2"))),
+                localTimestamps = before + edited,
+                localDeviceId = "dev-a",
+                remote = remoteSetting("themeMode", SettingType.INT, "0", 1_000L),
+            )
+        assertEquals("2", next.mergedEntries["themeMode"]?.value)
+        assertTrue(next.toApplyLocally.isEmpty())
+        assertTrue(next.needsUpload)
+    }
+
+    @Test
+    fun settingThatCannotBeAppliedHereIsNotUploadedBack() {
+        val local = PortableSettings(entries = listOf(PortableSetting("appFont", SettingType.STRING, "SYSTEM")))
+        val remote = remoteSetting("appFont", SettingType.STRING, "OTHER", 5_000L)
+        val localTimestamps = mapOf("appFont" to 1_000L)
+
+        fun sync(timestamps: Map<String, Long>) =
+            MulicSettingsSyncMerger
+                .merge(local = local, localTimestamps = timestamps, localDeviceId = "dev-z", remote = remote)
+                .withoutApplying(setOf("appFont"), timestamps)
+
+        val first = sync(localTimestamps)
+        val second = sync(first.mergedTimestamps)
+
+        assertTrue(first.toApplyLocally.isEmpty())
+        assertEquals(localTimestamps, first.mergedTimestamps)
+        assertEquals("OTHER", second.mergedEntries["appFont"]?.value)
+        assertFalse(second.needsUpload)
+    }
+
+    private fun remoteSetting(
+        key: String,
+        type: SettingType,
+        value: String,
+        updatedAtEpochMs: Long,
+    ) = MulicSettingsSyncPayload(
+        updatedAtEpochMs = updatedAtEpochMs,
+        deviceId = "dev-b",
+        entries = mapOf(key to MulicSyncedSettingEntry(type, value, updatedAtEpochMs, "dev-b")),
+    )
+
+    @Test
     fun syncExcludedKeysIncludesPlatformSpecificKeys() {
         assertTrue("launchAtStartup" in Settings.syncExcludedKeys)
         assertTrue("launchMinimizedToTray" in Settings.syncExcludedKeys)

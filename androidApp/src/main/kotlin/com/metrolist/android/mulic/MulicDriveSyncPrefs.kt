@@ -2,6 +2,7 @@ package com.metrolist.android.mulic
 
 import android.content.Context
 import androidx.core.content.edit
+import com.metrolist.shared.mulic.settingsEditedSince
 import java.util.UUID
 
 /**
@@ -74,10 +75,14 @@ internal class MulicDriveSyncPrefs(
         prefs.edit { putString(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(current)) }
     }
 
-    fun replaceSettingsTimestamps(timestamps: Map<String, Long>) =
-        synchronized(settingsTimestampsLock) {
-            prefs.edit { putString(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(timestamps)) }
-        }
+    /** Stores the timestamps of a finished sync, keeping those of settings edited since it read [readBefore]. */
+    fun replaceSettingsTimestamps(
+        timestamps: Map<String, Long>,
+        readBefore: Map<String, Long>,
+    ) = synchronized(settingsTimestampsLock) {
+        val edited = decodeTimestamps(prefs.getString(KEY_SETTINGS_TIMESTAMPS, null)).settingsEditedSince(readBefore)
+        prefs.edit { putString(KEY_SETTINGS_TIMESTAMPS, encodeTimestamps(timestamps + edited)) }
+    }
 
     val deviceId: String
         get() {
