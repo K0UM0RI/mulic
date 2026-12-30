@@ -43,7 +43,7 @@ object DesktopUpdateManager {
     private const val API_BASE = "https://api.github.com/repos/${MulicConfig.GITHUB_OWNER}/${MulicConfig.GITHUB_REPO}"
     internal const val RELEASES_URL = MulicConfig.RELEASES_API_URL
     private const val REGISTRY_PATH = "Software\\Mulic\\Desktop"
-    private const val MAX_MANAGER_BYTES = 128L * 1024 * 1024
+    private const val MAX_MANAGER_BYTES = 512L * 1024 * 1024
 
     private val client = sharedOkHttpClient
     private val json = Json { ignoreUnknownKeys = true }
@@ -154,21 +154,22 @@ object DesktopUpdateManager {
         withContext(Dispatchers.IO) {
             mutableDownloadProgress.value = null
             runCatching {
-                val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }.root
+                checkNotNull(installationRoot()) { "Mulic installation was not found" }
                 val release = getRelease("$API_BASE/releases/tags/$tag")
                 val errorMsg = getString(Res.string.update_not_published_stable)
                 check(release.tagName == tag && release.canInstall(registeredInstallation = true)) { errorMsg }
                 val asset = checkNotNull(release.installer) { "Release $tag does not contain an installer" }
                 check(installerDigest != null || !release.isNightly) { "The offered nightly installer has no digest" }
                 check(installerDigest == null || asset.digest == installerDigest) { "Release $tag changed after it was offered" }
-                check(asset.state == "uploaded") { "The update manager is not ready" }
-                check(asset.size in 1..MAX_MANAGER_BYTES) { "The update manager has an invalid size" }
+                check(asset.state == "uploaded") { "The update installer is not ready" }
+                check(asset.size in 1..MAX_MANAGER_BYTES) { "The update installer has an invalid size" }
                 val expectedDigest = parseGitHubSHA256(asset.digest)
 
-                val managerDirectory = root.resolve("manager")
-                Files.createDirectories(managerDirectory)
-                val partial = managerDirectory.resolve("MetrolistManager.new.exe")
-                val destination = managerDirectory.resolve("MetrolistManager.exe")
+                val updateDirectory = Path.of(System.getProperty("java.io.tmpdir"), "mulic-update")
+                Files.createDirectories(updateDirectory)
+                val safeTag = tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val partial = updateDirectory.resolve("Mulic-Setup-$safeTag.exe.part")
+                val destination = updateDirectory.resolve("Mulic-Setup-$safeTag.exe")
                 Files.deleteIfExists(partial)
                 try {
                     download(asset, partial, expectedDigest)
@@ -186,10 +187,13 @@ object DesktopUpdateManager {
                 withContext(NonCancellable) {
                     ProcessBuilder(
                         destination.toString(),
-                        "update",
-                        "--pid",
-                        ProcessHandle.current().pid().toString(),
-                    ).directory(managerDirectory.toFile()).start()
+                        "/VERYSILENT",
+                        "/SUPPRESSMSGBOXES",
+                        "/NORESTART",
+                        "/CLOSEAPPLICATIONS",
+                        "/SP-",
+                        "/relaunch=1",
+                    ).directory(updateDirectory.toFile()).start()
                     onLaunched()
                 }
                 Unit
@@ -262,11 +266,7 @@ object DesktopUpdateManager {
                     REGISTRY_PATH,
                     "Version",
                 )
-            val marker = json.decodeFromString<DesktopInstallMarker>(Files.readString(root.resolve("manager/install.json")))
-            check(marker.schema == 1 && marker.appId == "com.koumori.mulic.desktop" && marker.version == registeredVersion) {
-                "Mulic installation metadata is invalid"
-            }
-            check(Files.isRegularFile(root.resolve("app/Mulic.exe"))) { "Mulic installation is incomplete" }
+            check(Files.isRegularFile(root.resolve("Mulic.exe"))) { "Mulic installation is incomplete" }
             check(
                 isRunningRegisteredDesktop(
                     root,
@@ -282,13 +282,6 @@ object DesktopUpdateManager {
             DesktopInstallation(root, registeredVersion)
         }.getOrNull()
 }
-
-@Serializable
-private data class DesktopInstallMarker(
-    val schema: Int,
-    val appId: String,
-    val version: String,
-)
 
 @Serializable
 data class GitHubDesktopRelease(
@@ -319,14 +312,8 @@ data class GitHubDesktopRelease(
             }
     val installer: GitHubDesktopAsset?
         get() {
-            // Nightlies publish only an x64 installer, under a fixed name like their other assets.
-            val name =
-                when {
-                    !isNightly -> windowsInstallerName(version)
-                    desktopArchitecture() == "x64" -> NIGHTLY_WINDOWS_INSTALLER
-                    else -> return null
-                }
-            return assets.singleOrNull { it.name == name }
+            if (!OsUtil.isWindows || desktopArchitecture() != "x64") return null
+            return assets.singleOrNull { it.name == MULIC_WINDOWS_INSTALLER }
         }
     val url: String get() =
         nightlyAsset?.takeIf { isNightly }?.downloadUrl
@@ -335,8 +322,9 @@ data class GitHubDesktopRelease(
     internal fun canInstall(registeredInstallation: Boolean): Boolean =
         registeredInstallation &&
             !draft &&
+            installer?.let { it.state == "uploaded" && it.digest != null } == true &&
             if (isNightly) {
-                prerelease && installer?.digest != null
+                prerelease
             } else {
                 !prerelease && ReleaseVersion.parse(version)?.prerelease?.isEmpty() == true
             }
@@ -376,7 +364,7 @@ private data class DesktopInstallation(
 internal fun isRunningRegisteredDesktop(
     root: Path,
     command: String?,
-): Boolean = command != null && runCatching { Files.isSameFile(root.resolve("app/Metrolist.exe"), Path.of(command)) }.getOrDefault(false)
+): Boolean = command != null && runCatching { Files.isSameFile(root.resolve("Mulic.exe"), Path.of(command)) }.getOrDefault(false)
 
 internal suspend fun copyVerifiedUpdate(
     input: InputStream,
@@ -410,10 +398,7 @@ internal fun desktopUpdateCheckIsDue(
     now: Long,
 ): Boolean = lastAttempt !in 1..now || now - lastAttempt >= 60 * 60 * 1_000L
 
-private const val NIGHTLY_WINDOWS_INSTALLER = "Metrolist-Installer-windows-x64.exe"
-
-// Each manager installs only its own architecture's portable ZIP, so updates keep the installed architecture.
-private fun windowsInstallerName(version: String): String = "metrolist-installer-windows-${desktopArchitecture()}-$version.exe"
+private const val MULIC_WINDOWS_INSTALLER = "Mulic-Setup-Windows.exe"
 
 private fun desktopArchitecture(): String =
     when (System.getProperty("os.arch").lowercase()) {

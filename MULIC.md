@@ -6,7 +6,7 @@ Mulic is a personalized Android and Windows desktop fork of [Metrolist](https://
 
 - **App Name:** `Mulic` (`Mulic Debug` for debug builds)
 - **Android Package ID (`applicationId`):** `com.koumori.mulic` (`Mulic.apk`)
-- **Windows Desktop Identity:** App ID `com.koumori.mulic.desktop` · AUMID `Mulic.Desktop` (`Mulic-Desktop-Windows.zip`)
+- **Windows Desktop Identity:** App ID `com.koumori.mulic.desktop` · AUMID `Mulic.Desktop` (`Mulic-Setup-Windows.exe`)
 - **Upstream `namespace`:** kept as `com.metrolist.android` to avoid churn during merges
 - **Working Branch:** `mulic`
 - **Upstream Remote:** `upstream` → `https://github.com/MetrolistGroup/Metrolist.git`
@@ -25,7 +25,7 @@ Mulic is a personalized Android and Windows desktop fork of [Metrolist](https://
 4. **Phase 4 (Done):** Offline YouTube watch-history queuing enabled by default + `MulicOfflineHistoryBridge` and `WorkManager` background replay worker (`MulicOfflineHistorySyncWorker`) feeding offline listens back into YTM Recap & suggestions.
 5. **Phase 5 (Done):** Custom listening stats synced to Google Drive's hidden `appDataFolder` (`drive.appdata`, native Android Google Account Picker via `play-services-auth`, zero embedded secrets, rolling snapshots, conflict-free merge + unit tests).
 6. **Performance & Battery (Done):** Audio offload background polling backoff (`PlaybackPollingPolicy` / `ExoPlaybackPlayer`), lifecycle-aware root collectors and update checks (`MetrolistApp`), installed-widget IPC short-circuit (`InstalledWidgetCache`), conditional offline history periodic sync (`MulicOfflineHistorySyncWorker`), and battery/storage WorkManager constraints (`AutomaticBackupWorker` / `MulicDriveStatsSyncWorker`).
-7. **Windows Desktop (Done):** Branded Windows x64 portable packaging (`Mulic.exe` / `Mulic-Desktop-Windows.zip`), `MulicAboutScreen`, `DesktopUpdateManager` pointed at `K0UM0RI/mulic`, and parallel CI builds in `Mulic Release (Android + Windows)`.
+7. **Windows Desktop (Done):** Branded Windows x64 Inno Setup installer (`Mulic-Setup-Windows.exe`) with seamless silent in-app updates via `DesktopUpdateManager`, `MulicAboutScreen`, and parallel CI builds in `Mulic Release (Android + Windows)`.
 
 ## Automated Update & Release Pipeline
 
@@ -53,7 +53,7 @@ Run these one-line commands from the repo root on Windows PowerShell:
   powershell -ExecutionPolicy Bypass -File scripts\mulic_pipeline.ps1 -SyncUpstream -TestBuildOnly
   ```
 - **1-click release from GitHub Actions (no local commands needed):**
-  Open **Actions → Mulic Release (Android + Windows) → Run workflow** on branch `mulic`, select `bump: patch` or `minor` (or enter `app_version`), check `publish_release: true`, and keep `commit_version: true`. CI builds and signs `Mulic.apk` (plus `Mulic-Desktop-Windows.zip` when `build_windows` is enabled), commits the updated `gradle.properties`, `docs/`, and `MULIC.md`, tags `v<X.Y.Z>`, and publishes the GitHub Release (without re-triggering a duplicate workflow run).
+  Open **Actions → Mulic Release (Android + Windows) → Run workflow** on branch `mulic`, select `bump: patch` or `minor` (or enter `app_version`), check `publish_release: true`, and keep `commit_version: true`. CI builds and signs `Mulic.apk` (plus `Mulic-Setup-Windows.exe` when `build_windows` is enabled), commits the updated `gradle.properties`, `docs/`, and `MULIC.md`, tags `v<X.Y.Z>`, and publishes the GitHub Release (without re-triggering a duplicate workflow run).
 
 ## Upstream Sync Workflow
 
@@ -87,7 +87,7 @@ Keep Mulic-specific logic inside `com.metrolist.shared.mulic` and guard upstream
    git tag v14.2.13
    git push origin v14.2.13
    ```
-   Or trigger **Actions → Mulic Release (Android + Windows) → Run workflow** (`publish_release: false` builds and uploads the APK and Windows ZIP artifacts without publishing a release).
+   Or trigger **Actions → Mulic Release (Android + Windows) → Run workflow** (`publish_release: false` builds and uploads the APK and Windows installer artifacts without publishing a release).
 
 ## Local OAuth SHA-1 Helper (Phase 5)
 

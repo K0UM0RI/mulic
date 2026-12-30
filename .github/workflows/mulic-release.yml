@@ -255,15 +255,16 @@ jobs:
           retention-days: 14
 
   build-windows:
-    name: Build Mulic Windows Desktop ZIP
+    name: Build Mulic Windows Desktop Installer
     needs: resolve-version
     if: inputs.build_windows != false
     runs-on: windows-latest
     timeout-minutes: 45
     env:
       PACKAGE_ZIP: dist/Mulic-Desktop-Windows.zip
+      INSTALLER_EXE: dist/Mulic-Setup-Windows.exe
     outputs:
-      windows_sha256: ${{ steps.package.outputs.sha256 }}
+      windows_sha256: ${{ steps.installer.outputs.sha256 }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -391,11 +392,37 @@ jobs:
           if-no-files-found: error
           retention-days: 4
 
+      - name: Build Windows installer (Inno Setup)
+        id: installer
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "mulic-installer-stage"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          Expand-Archive -LiteralPath $env:PACKAGE_ZIP -DestinationPath $stage -Force
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if ($null -eq $iscc) {
+            $candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $candidate)) { throw "Inno Setup compiler (ISCC.exe) not found" }
+            $isccPath = $candidate
+          } else {
+            $isccPath = $iscc.Source
+          }
+          $outDir = (Resolve-Path "dist").Path
+          $iconFile = (Resolve-Path "desktopApp/src/desktopMain/resources/logo.ico").Path
+          & $isccPath "/DMyAppVersion=$env:APP_VERSION" "/DMySourceDir=$stage" "/DMyOutputDir=$outDir" "/DMyIconFile=$iconFile" "scripts/mulic-installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path $env:INSTALLER_EXE -PathType Leaf)) { throw "Missing $env:INSTALLER_EXE" }
+          $hash = (Get-FileHash -LiteralPath $env:INSTALLER_EXE -Algorithm SHA256).Hash.ToLowerInvariant()
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "SHA256 ($env:INSTALLER_EXE): $hash"
+
       - name: Upload Windows artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: mulic-windows-${{ needs.resolve-version.outputs.version }}
-          path: ${{ env.PACKAGE_ZIP }}
+          path: ${{ env.INSTALLER_EXE }}
           if-no-files-found: error
           retention-days: 14
 
@@ -435,7 +462,7 @@ jobs:
           set -euo pipefail
           files=()
           [[ -f dist/Mulic.apk ]] && files+=("Mulic.apk")
-          [[ -f dist/Mulic-Desktop-Windows.zip ]] && files+=("Mulic-Desktop-Windows.zip")
+          [[ -f dist/Mulic-Setup-Windows.exe ]] && files+=("Mulic-Setup-Windows.exe")
           (cd dist && sha256sum "${files[@]}" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
@@ -545,8 +572,8 @@ jobs:
             echo "| File | SHA-256 |"
             echo "| :--- | :--- |"
             echo "| \`Mulic.apk\` | \`$APK_SHA256\` |"
-            if [[ -f dist/Mulic-Desktop-Windows.zip ]]; then
-              echo "| \`Mulic-Desktop-Windows.zip\` | \`$WINDOWS_SHA256\` |"
+            if [[ -f dist/Mulic-Setup-Windows.exe ]]; then
+              echo "| \`Mulic-Setup-Windows.exe\` | \`$WINDOWS_SHA256\` |"
             fi
           } > "$notes_file"
 
@@ -556,8 +583,8 @@ jobs:
           fi
 
           assets=(dist/Mulic.apk dist/SHA256SUMS.txt)
-          if [[ -f dist/Mulic-Desktop-Windows.zip ]]; then
-            assets+=(dist/Mulic-Desktop-Windows.zip)
+          if [[ -f dist/Mulic-Setup-Windows.exe ]]; then
+            assets+=(dist/Mulic-Setup-Windows.exe)
           fi
 
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
