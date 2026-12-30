@@ -372,7 +372,7 @@ class YouTubeRepository(
             if (isExpiredYouTubeSessionResponse(
                     httpResponse.status.value,
                     innerTube.hasSapCookieAuth(requestSession),
-                    forbiddenExpiresSession = true,
+                    forbiddenExpiresSession = false,
                 )
             ) {
                 httpResponse.bodyAsChannel().cancel()
@@ -383,7 +383,7 @@ class YouTubeRepository(
                 if (isExpiredYouTubeSessionResponse(
                         httpResponse.status.value,
                         innerTube.hasSapCookieAuth(requestSession),
-                        forbiddenExpiresSession = true,
+                        forbiddenExpiresSession = false,
                     )
                 ) {
                     invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
@@ -399,10 +399,32 @@ class YouTubeRepository(
                 failed()
                 return null
             }
-            val raw = httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
+            var raw = httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
             if (innerTube.hasSapCookieAuth(requestSession) && repositoryJson.parseToJsonElement(raw).jsonObject.isYouTubeLoggedOut()) {
-                invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
-                return null
+                delay(1.seconds)
+                requireCurrentSession(requestSession)
+                val retryResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+                requireCurrentSession(requestSession)
+                if (isExpiredYouTubeSessionResponse(
+                        retryResponse.status.value,
+                        innerTube.hasSapCookieAuth(requestSession),
+                        forbiddenExpiresSession = false,
+                    )
+                ) {
+                    retryResponse.bodyAsChannel().cancel()
+                    invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
+                    return null
+                }
+                if (!retryResponse.status.isSuccess()) {
+                    retryResponse.bodyAsChannel().cancel()
+                    failed()
+                    return null
+                }
+                raw = retryResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
+                if (repositoryJson.parseToJsonElement(raw).jsonObject.isYouTubeLoggedOut()) {
+                    invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
+                    return null
+                }
             }
             val (info, membership) = withContext(responseDecodeDispatcher) { parseAccountInfoResponse(raw) to parseMusicMembership(raw) }
             if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("YouTube session changed")
@@ -438,7 +460,7 @@ class YouTubeRepository(
             if (!httpResponse.status.isSuccess()) {
                 httpResponse.bodyAsChannel().cancel()
                 if (isExpiredYouTubeSessionResponse(status, innerTube.hasSapCookieAuth(responseSession))) {
-                    invalidateExpiredSession(responseSession, publishExpiredSessionNotice)
+                    getAccountInfo(publishExpiredSessionNotice)
                 }
                 return emptyList()
             }
@@ -2603,7 +2625,7 @@ class YouTubeRepository(
                         innerTube.hasSapCookieAuth(requestSession),
                     )
                 ) {
-                    invalidateExpiredSession(requestSession)
+                    recheckRejectedAuthentication(requestSession)
                     throw YouTubeSessionExpiredException()
                 }
                 requireCurrentSession(requestSession)
@@ -2621,7 +2643,7 @@ class YouTubeRepository(
                 innerTube.hasSapCookieAuth(requestSession),
             )
         ) {
-            invalidateExpiredSession(requestSession)
+            recheckRejectedAuthentication(requestSession)
             throw YouTubeSessionExpiredException()
         }
         if (!response.status.isSuccess()) return null
