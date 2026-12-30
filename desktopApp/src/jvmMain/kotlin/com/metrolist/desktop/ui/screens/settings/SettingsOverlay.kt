@@ -91,6 +91,7 @@ import com.metrolist.shared.generated.resources.settings_system_font_summary
 import com.metrolist.shared.generated.resources.settings_view_application_logs
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.playback.ffmpeg.audioOutputDevices
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
@@ -403,6 +404,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
+            val audioOutputDevices by remember { audioOutputDevices() }.collectAsState(emptyList())
             SharedSettingsScreen(
                 host =
                     SharedSettingsHost(
@@ -412,6 +414,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         onStartupSettingsChanged = { enabled, minimized ->
                             MulicDesktopStartupManager.apply(enabled, minimized)
                         },
+                        audioOutputDevices = audioOutputDevices,
                         onSwitchYouTubeChannel = if (AuthState.isSignedIn) ({ UiState.showSwitchChannel = true }) else null,
                         lyricsPreview = { modifier ->
                             val song = PlayerState.currentTrack
@@ -469,6 +472,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             UiState.showSettings = false
                             DesktopNavigation.navigate(Screen.Artist(artistId))
                         },
+                        updateAvailable = UiState.availableUpdate != null,
                         availablePages = availablePages,
                         initialPage =
                             when {
@@ -495,7 +499,10 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                     if (value == false) PlayerState.closeVideoViewer()
                                 }
 
-                                SettingsChangeEffect.AUDIO,
+                                SettingsChangeEffect.AUDIO -> {
+                                    PlayerState.player.setPreferredDevice(Settings.shared.audioOutputDevice.ifEmpty { null })
+                                }
+
                                 SettingsChangeEffect.CONTENT,
                                 SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
                                 SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS,

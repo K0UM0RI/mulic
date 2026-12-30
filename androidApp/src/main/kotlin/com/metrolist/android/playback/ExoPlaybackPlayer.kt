@@ -78,6 +78,7 @@ import com.metrolist.shared.playback.PlaybackProgressTimeoutException
 import com.metrolist.shared.playback.PlaybackProgressWatchdog
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.PlaybackSeekSource
+import com.metrolist.shared.playback.PlaybackStallAction
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -409,6 +410,7 @@ internal fun effectivePlaybackVolume(
 class ExoPlaybackPlayer(
     context: Context,
     private val onPlaybackCommand: () -> Unit = {},
+    private val onAudioFocusLost: () -> Unit = {},
     private val isVideoTransitionPending: () -> Boolean = { false },
     private val isCasting: () -> Boolean = { false },
     private val sabrPlaybackCache: SabrPlaybackCache = SabrPlaybackCache(),
@@ -862,6 +864,7 @@ class ExoPlaybackPlayer(
     override val repeatLoopCount: StateFlow<Long> = _repeatLoopCount.asStateFlow()
     private var playbackRecoveryCounter = 0L
     private var pendingNetworkRecovery: PlaybackFailure? = null
+    private var failedBufferPositionMs = 0L
     private var queueTrackChangePending = false
     private var speculativeQueueReplacementPreparation = false
     private var controllerClock: DeviceConnectControllerClock? = null
@@ -951,6 +954,8 @@ class ExoPlaybackPlayer(
                 reason: Int,
             ) {
                 if (source !== exo || controllerClock != null) return
+                // Media3 keeps focus while paused, so this also reports another app that starts playing during a pause.
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) onAudioFocusLost()
                 syncNextPlayback()
                 _wantsPlayback.value = playWhenReady
                 recordPlaybackState("Android playback intent changed.", mapOf("playWhenReadyReason" to reason.toString()))
@@ -958,6 +963,7 @@ class ExoPlaybackPlayer(
 
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
                 if (source !== exo || controllerClock != null) return
+                if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) onAudioFocusLost()
                 syncNextPlayback()
             }
 
@@ -1999,7 +2005,7 @@ class ExoPlaybackPlayer(
         if (current.id != song.id) return
         val base =
             song.copy(
-                queuePlaylistId = current.queuePlaylistId,
+                queuePlaylist = current.queuePlaylist,
                 originalQueueItemId = current.originalQueueItemId ?: song.originalQueueItemId,
                 playlistOccurrenceId = current.playlistOccurrenceId ?: song.playlistOccurrenceId,
             )
@@ -2085,6 +2091,20 @@ class ExoPlaybackPlayer(
 
     override fun finishPlaybackRecovery(transitionId: Long) {
         playbackTransitions.finishRecovery(transitionId)
+    }
+
+    override fun keepResumedStream(failure: PlaybackFailure): Boolean {
+        if (!PlaybackNetworkRecovery.handles(failure.category) || currentInstance != failure.playbackInstanceId ||
+            exo.playerError != null || failedLoad() != null || (activeAudioSource as? SabrInputStream)?.streamFailure != null
+        ) {
+            return false
+        }
+        // Audio buffered before the failure keeps playing, so only new audio shows that the stream loads again.
+        val bufferedMs = exo.bufferedPosition
+        if (bufferedMs <= failedBufferPositionMs && (exo.duration <= 0L || bufferedMs < exo.duration)) return false
+        pendingNetworkRecovery = null
+        recordPlaybackState("The interrupted stream plays again; dropping its replacement.")
+        return true
     }
 
     override fun finishInterruptedPlayback(
@@ -4029,12 +4049,19 @@ class ExoPlaybackPlayer(
                         },
                 )
         }
-        val playbackProgressTimedOut =
+        val streamDurationMs = if (isLive) 0L else exo.duration.coerceAtLeast(0L)
+        val nearEnd = progressWatchdog.isNearEnd(progressPosition, streamDurationMs)
+        // An empty buffer or a running recovery may wait minutes for the network, but not for the last moments of a song.
+        val waitsForEnd =
+            nearEnd && exo.playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING) &&
+                !playbackTransitions.queuePending.value
+        val stallAction =
             progressWatchdog.observe(
                 playbackInstanceId = currentInstance,
                 positionMs = progressPosition,
-                durationMs = _duration.value,
-                expectProgress = expectProgress,
+                durationMs = streamDurationMs,
+                expectProgress = expectProgress || waitsForEnd,
                 nowMs = now,
             )
         val playbackProgressStalledMs = progressWatchdog.stalledForMs(now)
@@ -4055,7 +4082,12 @@ class ExoPlaybackPlayer(
                 "Android audio offload disabled after playback stalled.",
                 mapOf("progressStalledMs" to playbackProgressStalledMs.toString()),
             )
-        } else if (playbackProgressTimedOut || (playbackProgressStalledMs >= FAILED_LOAD_STALL_MS && failedLoad() != null)) {
+        } else if (stallAction == PlaybackStallAction.FINISH) {
+            finishStalledPlayback(playbackProgressStalledMs)
+        } else if (
+            stallAction == PlaybackStallAction.RECOVER ||
+            (!nearEnd && playbackProgressStalledMs >= FAILED_LOAD_STALL_MS && failedLoad() != null)
+        ) {
             stalledOutputPositionMs = exo.currentPosition
             reportPlaybackFailure(
                 PlaybackException(
@@ -4128,6 +4160,16 @@ class ExoPlaybackPlayer(
         startPreloadedNextAtEof?.invoke(completedInstance)
         completedReporter.onPlaybackEnded(completedInstance, positionMs)
         onEOFPlaybackInstanceState.tryEmit(completedInstance)
+    }
+
+    /** Ends a song whose last moments never arrived. */
+    private fun finishStalledPlayback(stalledMs: Long) {
+        if (eofInstance != currentInstance || lastEofInstance == currentInstance) return
+        recordPlaybackState("The end of the song did not arrive; finishing it.", mapOf("progressStalledMs" to stalledMs.toString()))
+        val positionMs = exo.currentPosition.coerceAtLeast(0L)
+        // A queued next song continues on this player. Without one, the player would keep loading the finished song.
+        if (nextPlaylistIndex == C.INDEX_UNSET) exo.stop()
+        completePlaybackAtEof(positionMs)
     }
 
     private fun failedLoad(): IOException? = failedLoads[exo]?.takeIf { it.windowIndex == exo.currentMediaItemIndex }?.error
@@ -4245,6 +4287,7 @@ class ExoPlaybackPlayer(
     ) {
         if (streamFailureState.subscriptionCount.value == 0 || playbackTransitions.recovering) return
         if (PlaybackNetworkRecovery.handles(failure.category)) pendingNetworkRecovery = failure
+        failedBufferPositionMs = exo.bufferedPosition
         val transitionId = ++playbackRecoveryCounter
         playbackTransitions.beginRecovery(transitionId)
         if (!streamFailureState.tryEmit(AndroidPlaybackRecoveryRequest(transitionId, failure, freshAudioSession))) {

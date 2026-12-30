@@ -105,6 +105,7 @@ import com.metrolist.shared.ui.mobile.MobileApp
 import com.metrolist.shared.ui.mobile.exportIosPlaylist
 import com.metrolist.shared.ui.mobile.iosLyricsShareAction
 import com.metrolist.shared.ui.mobile.pickIosPlaylistCover
+import com.metrolist.shared.ui.mobile.rememberIosLyricsFilePicker
 import com.metrolist.shared.ui.mobile.rememberVoiceOverEnabled
 import com.metrolist.shared.ui.onboarding.IosOnboarding
 import com.metrolist.shared.ui.settings.BackupRestorePage
@@ -119,6 +120,7 @@ import com.metrolist.shared.ui.settings.PlaylistImportFile
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.IosDensityProvider
+import com.metrolist.shared.ui.theme.IosSystemAccessibilityEffect
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.FilteredSkiaImageDecoder
@@ -194,6 +196,7 @@ fun handleOpenUrl(url: String) {
 
 @Composable
 fun MetrolistIOSApp() {
+    IosSystemAccessibilityEffect()
     IosDisplayRegionsHost {
         IosDensityProvider {
             // The app resolves strings before MobileApp installs its theme.
@@ -256,7 +259,9 @@ private fun MetrolistIOSContent() {
                 musicVideoResolver = koin.get(),
             )
         }
-    IosDiscordPresenceEffect(playbackController.state, player.playbackSpeed, playbackController.externalReportingEnabled)
+    IosDiscordPresenceEffect(playbackController.state, player.playbackSpeed, playbackController.externalReportingEnabled) {
+        playbackController.guestLocked
+    }
     DisposableEffect(playbackController, player, database, appScope) {
         IosWidgets.bind(playbackController, player, database, appScope)
         onDispose { IosWidgets.unbind() }
@@ -650,6 +655,7 @@ private fun MetrolistIOSContent() {
                     deviceConnectManager = deviceConnectManager,
                     playerServices = playerServices,
                     lyricsShareAction = { iosLyricsShareAction(it, presenter) },
+                    lyricsFilePicker = { onPicked -> rememberIosLyricsFilePicker(presenter, onPicked) },
                     touchExplorationEnabled = rememberVoiceOverEnabled(),
                     resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
                     systemLanguage = systemLocale.first,
@@ -697,6 +703,7 @@ private fun MetrolistIOSContent() {
                                         }
                                         IosPlaylistImportSettings(
                                             database = database,
+                                            appScope = appScope,
                                             onPickPlaylistFile = ::pickPlaylistFile,
                                             scrollable = false,
                                         )

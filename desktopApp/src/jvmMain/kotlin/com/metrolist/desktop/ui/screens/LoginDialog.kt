@@ -153,7 +153,7 @@ private sealed interface WindowsLoginStatus {
 @Composable
 fun LoginDialog(
     onDismissRequest: () -> Unit,
-    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onCredentialsSaved: () -> Unit,
     onUseTokenLogin: () -> Unit,
     isSwitchingChannel: Boolean = false,
 ) {
@@ -231,22 +231,12 @@ fun LoginDialog(
                                 }
                             }
                         }
-                    } else if (OsUtil.isWindows && isSwitchingChannel) {
-                        WindowsAccountContent(
-                            isSwitchingChannel = true,
-                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                                loginCompleted = true
-                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
-                            },
-                            onDismissRequest = requestDismiss,
-                            onUseTokenLogin = onUseTokenLogin,
-                        )
                     } else if (OsUtil.isWindows) {
                         WindowsAccountContent(
-                            isSwitchingChannel = false,
-                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                            isSwitchingChannel = isSwitchingChannel,
+                            onCredentialsSaved = {
                                 loginCompleted = true
-                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                                onCredentialsSaved()
                             },
                             onDismissRequest = requestDismiss,
                             onUseTokenLogin = onUseTokenLogin,
@@ -267,9 +257,9 @@ fun LoginDialog(
                         )
                     } else {
                         WebViewContent(
-                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                            onCredentialsSaved = {
                                 loginCompleted = true
-                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                                onCredentialsSaved()
                             },
                             onDismissRequest = requestDismiss,
                             isSwitchingChannel = isSwitchingChannel,
@@ -284,7 +274,7 @@ fun LoginDialog(
 @Composable
 private fun WindowsAccountContent(
     isSwitchingChannel: Boolean,
-    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onCredentialsSaved: () -> Unit,
     onDismissRequest: () -> Unit,
     onUseTokenLogin: () -> Unit,
 ) {
@@ -303,6 +293,21 @@ private fun WindowsAccountContent(
     var loginUrl by remember { mutableStateOf<String?>(null) }
     var completedSignInUrl by remember { mutableStateOf<String?>(null) }
 
+    suspend fun completeLogin(candidate: AuthData) {
+        if (authManager.validateAndSaveCredentials(
+                candidate.cookie,
+                candidate.visitorData,
+                candidate.dataSyncId,
+                candidate.authUser,
+                accounts,
+            )
+        ) {
+            onCredentialsSaved()
+        } else {
+            failed = true
+        }
+    }
+
     LaunchedEffect(authData, needsLogin) {
         if (!needsLogin) {
             busy = true
@@ -315,17 +320,7 @@ private fun WindowsAccountContent(
                 failed = accounts.isEmpty()
                 if (accountDiscoveryAction(accounts.size, isSwitchingChannel) == AccountDiscoveryAction.COMPLETE_LOGIN) {
                     val candidate = authData.copy(dataSyncId = singleAccountDataSyncId(authData.dataSyncId, accounts))
-                    if (authManager.validateAndSaveCredentials(
-                            candidate.cookie,
-                            candidate.visitorData,
-                            candidate.dataSyncId,
-                            candidate.authUser,
-                        )
-                    ) {
-                        onAuthDataExtracted(candidate.cookie, candidate.visitorData, candidate.dataSyncId, candidate.authUser)
-                    } else {
-                        failed = true
-                    }
+                    completeLogin(candidate)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -419,62 +414,17 @@ private fun WindowsAccountContent(
                         failed = false
                         try {
                             if (selected == null) {
-                                if (authManager.validateAndSaveCredentials(
-                                        authData.cookie,
-                                        authData.visitorData,
-                                        authData.dataSyncId,
-                                        authData.authUser,
-                                    )
-                                ) {
-                                    onAuthDataExtracted(
-                                        authData.cookie,
-                                        authData.visitorData,
-                                        authData.dataSyncId,
-                                        authData.authUser,
-                                    )
-                                } else {
-                                    failed = true
-                                }
+                                completeLogin(authData)
                             } else {
                                 val handled =
                                     selectWebViewAccount(
                                         authData,
                                         selected,
-                                        validateAndComplete = { candidate ->
-                                            if (authManager.validateAndSaveCredentials(
-                                                    candidate.cookie,
-                                                    candidate.visitorData,
-                                                    candidate.dataSyncId,
-                                                    candidate.authUser,
-                                                )
-                                            ) {
-                                                onAuthDataExtracted(
-                                                    candidate.cookie,
-                                                    candidate.visitorData,
-                                                    candidate.dataSyncId,
-                                                    candidate.authUser,
-                                                )
-                                            } else {
-                                                failed = true
-                                            }
-                                        },
+                                        validateAndComplete = { completeLogin(it) },
                                         navigate = { url ->
                                             if (url == completedSignInUrl) {
-                                                val resolved =
-                                                    authData.dataSyncId.isNotBlank() &&
-                                                        authManager.validateAndSaveCredentials(
-                                                            authData.cookie,
-                                                            authData.visitorData,
-                                                            authData.dataSyncId,
-                                                            authData.authUser,
-                                                        )
-                                                if (resolved) {
-                                                    onAuthDataExtracted(
-                                                        authData.cookie,
-                                                        authData.visitorData,
-                                                        authData.dataSyncId,
-                                                        authData.authUser,
-                                                    )
+                                                if (authData.dataSyncId.isNotBlank()) {
+                                                    completeLogin(authData)
                                                 } else {
                                                     failed = true
                                                 }
@@ -628,7 +578,7 @@ private fun WindowsHelperContent(
 
 @Composable
 private fun WebViewContent(
-    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onCredentialsSaved: () -> Unit,
     onDismissRequest: () -> Unit,
     isSwitchingChannel: Boolean,
 ) {
@@ -680,7 +630,10 @@ private fun WebViewContent(
         }
     }
 
-    suspend fun finalizeLogin(authData: AuthData) {
+    suspend fun finalizeLogin(
+        authData: AuthData,
+        accounts: List<AccountsListResponse.Account> = emptyList(),
+    ) {
         currentCoroutineContext().ensureActive()
         loginStage = LoginStage.Completing
         val validated =
@@ -690,6 +643,7 @@ private fun WebViewContent(
                     authData.visitorData,
                     authData.dataSyncId,
                     authData.authUser,
+                    accounts,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -702,7 +656,7 @@ private fun WebViewContent(
             return
         }
         hasCompletedLogin = true
-        onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
+        onCredentialsSaved()
     }
 
     suspend fun checkAvailableAccounts(authData: AuthData) {
@@ -737,7 +691,7 @@ private fun WebViewContent(
 
             AccountDiscoveryAction.COMPLETE_LOGIN -> {
                 val dataSyncId = singleAccountDataSyncId(authData.dataSyncId, accounts)
-                finalizeLogin(authData.copy(dataSyncId = dataSyncId))
+                finalizeLogin(authData.copy(dataSyncId = dataSyncId), accounts)
             }
         }
     }
@@ -838,7 +792,7 @@ private fun WebViewContent(
                                 if (!selectWebViewAccount(
                                         authData,
                                         account,
-                                        validateAndComplete = { finalizeLogin(it) },
+                                        validateAndComplete = { finalizeLogin(it, accounts) },
                                         navigate = { url ->
                                             loginStage = LoginStage.SwitchingAccount
                                             browser.loadUrl(url)

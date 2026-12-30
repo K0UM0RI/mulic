@@ -70,6 +70,12 @@ data class DisplayProfileSnapshot(
     val showMiniPlayerPlaylistButton: Boolean? = null,
     val showMiniPlayerLikeButton: Boolean? = null,
     val showMiniPlayerSubscribeButton: Boolean? = null,
+    val expressiveMiniPlayerBackgroundStyle: String? = null,
+    val miniPlayerContentBlur: Boolean? = null,
+    val expressiveMiniPlayerButtons: String? = null,
+    val modernMiniPlayerButtons: String? = null,
+    val vintageMiniPlayerButtons: String? = null,
+    val wideMiniPlayerButtons: String? = null,
 )
 
 @Serializable
@@ -171,6 +177,12 @@ object DisplayProfiles {
             showMiniPlayerPlaylistButton = settings.showMiniPlayerPlaylistButton,
             showMiniPlayerLikeButton = settings.showMiniPlayerLikeButton,
             showMiniPlayerSubscribeButton = settings.showMiniPlayerSubscribeButton,
+            expressiveMiniPlayerBackgroundStyle = settings.expressiveMiniPlayerBackgroundStyle,
+            miniPlayerContentBlur = settings.miniPlayerContentBlur,
+            expressiveMiniPlayerButtons = settings.expressiveMiniPlayerButtons,
+            modernMiniPlayerButtons = settings.modernMiniPlayerButtons,
+            vintageMiniPlayerButtons = settings.vintageMiniPlayerButtons,
+            wideMiniPlayerButtons = settings.wideMiniPlayerButtons,
         )
 
     fun apply(
@@ -253,6 +265,35 @@ object DisplayProfiles {
         snapshot.showMiniPlayerPlaylistButton?.let { settings.showMiniPlayerPlaylistButton = it }
         snapshot.showMiniPlayerLikeButton?.let { settings.showMiniPlayerLikeButton = it }
         snapshot.showMiniPlayerSubscribeButton?.let { settings.showMiniPlayerSubscribeButton = it }
+        snapshot.expressiveMiniPlayerBackgroundStyle?.let { settings.expressiveMiniPlayerBackgroundStyle = it }
+        snapshot.miniPlayerContentBlur?.let { settings.miniPlayerContentBlur = it }
+        val hasLegacyExpressiveButtons =
+            snapshot.showExpressiveMiniPlayerPreviousButton != null ||
+                snapshot.showExpressiveMiniPlayerPlayPauseButton != null ||
+                snapshot.showExpressiveMiniPlayerNextButton != null ||
+                snapshot.showExpressiveMiniPlayerPlaylistButton != null ||
+                snapshot.showExpressiveMiniPlayerSubscribeButton != null ||
+                snapshot.showExpressiveMiniPlayerLikeButton != null
+        if (snapshot.expressiveMiniPlayerButtons != null) {
+            settings.expressiveMiniPlayerButtons = snapshot.expressiveMiniPlayerButtons
+        } else if (hasLegacyExpressiveButtons) {
+            settings.expressiveMiniPlayerButtons = ""
+        }
+        val hasLegacyModernButtons =
+            snapshot.showMiniPlayerPlaylistButton != null ||
+                snapshot.showMiniPlayerLikeButton != null ||
+                snapshot.showMiniPlayerSubscribeButton != null
+        if (snapshot.modernMiniPlayerButtons != null) {
+            settings.modernMiniPlayerButtons = snapshot.modernMiniPlayerButtons
+        } else if (hasLegacyModernButtons) {
+            settings.modernMiniPlayerButtons = ""
+        }
+        snapshot.vintageMiniPlayerButtons?.let { settings.vintageMiniPlayerButtons = it }
+        if (snapshot.wideMiniPlayerButtons != null) {
+            settings.wideMiniPlayerButtons = snapshot.wideMiniPlayerButtons
+        } else if (hasLegacyModernButtons) {
+            settings.wideMiniPlayerButtons = ""
+        }
         settings.activeDisplayProfileId = profile.id
     }
 
@@ -445,7 +486,16 @@ object DisplayProfiles {
             ) ||
             (saved.showMiniPlayerPlaylistButton != null && saved.showMiniPlayerPlaylistButton != current.showMiniPlayerPlaylistButton) ||
             (saved.showMiniPlayerLikeButton != null && saved.showMiniPlayerLikeButton != current.showMiniPlayerLikeButton) ||
-            (saved.showMiniPlayerSubscribeButton != null && saved.showMiniPlayerSubscribeButton != current.showMiniPlayerSubscribeButton)
+            (saved.showMiniPlayerSubscribeButton != null && saved.showMiniPlayerSubscribeButton != current.showMiniPlayerSubscribeButton) ||
+            (
+                saved.expressiveMiniPlayerBackgroundStyle != null &&
+                    saved.expressiveMiniPlayerBackgroundStyle != current.expressiveMiniPlayerBackgroundStyle
+            ) ||
+            (saved.miniPlayerContentBlur != null && saved.miniPlayerContentBlur != current.miniPlayerContentBlur) ||
+            (saved.expressiveMiniPlayerButtons != null && saved.expressiveMiniPlayerButtons != current.expressiveMiniPlayerButtons) ||
+            (saved.modernMiniPlayerButtons != null && saved.modernMiniPlayerButtons != current.modernMiniPlayerButtons) ||
+            (saved.vintageMiniPlayerButtons != null && saved.vintageMiniPlayerButtons != current.vintageMiniPlayerButtons) ||
+            (saved.wideMiniPlayerButtons != null && saved.wideMiniPlayerButtons != current.wideMiniPlayerButtons)
     }
 
     internal fun encode(profiles: List<DisplayProfile>): String = json.encodeToString(profiles)

@@ -16,6 +16,7 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.PlaylistInvite
 import com.metrolist.shared.utils.parsePlaylistInvite
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -36,9 +37,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 
+internal class PlaylistAddHttpException(
+    val status: HttpStatusCode,
+    val retryAfter: String?,
+) : IllegalStateException("Add song failed with HTTP ${status.value}")
+
 internal class YouTubePlaylistEdits(
     private val innerTube: InnerTube,
-    private val invalidateExpiredSession: (InnerTube.SessionSnapshot) -> Unit,
+    private val recheckRejectedAuthentication: suspend (InnerTube.SessionSnapshot) -> Unit,
     private val playlistContainsSong: suspend (String, String) -> Boolean,
     private val onPlaylistNotFound: suspend (String) -> Unit = {},
     private val playlistMembership: YouTubePlaylistMembership,
@@ -108,7 +114,7 @@ internal class YouTubePlaylistEdits(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    // Expiry handling already checked and invalidated the captured account.
+                    // The account was already checked, and signed out if YouTube confirmed the rejection.
                     if (error is YouTubeSessionExpiredException) throw error
                     currentEditSession(session)
                     if (reconcileNotFound && id.isEditablePlaylistId() &&
@@ -418,7 +424,7 @@ internal class YouTubePlaylistEdits(
                                 hasAuthenticatedSession = true,
                             )
                         ) {
-                            invalidateExpiredSession(currentEditSession(requestSession))
+                            recheckRejectedAuthentication(currentEditSession(requestSession))
                             throw YouTubeSessionExpiredException()
                         }
                         if (e.status.value == 404) {
@@ -433,7 +439,7 @@ internal class YouTubePlaylistEdits(
                         hasAuthenticatedSession = true,
                     )
                 ) {
-                    invalidateExpiredSession(currentEditSession(requestSession))
+                    recheckRejectedAuthentication(currentEditSession(requestSession))
                     throw YouTubeSessionExpiredException()
                 }
                 if (ownershipResponse.status.value == 404) {
@@ -496,7 +502,7 @@ internal class YouTubePlaylistEdits(
                             hasAuthenticatedSession = true,
                         )
                     ) {
-                        invalidateExpiredSession(currentEditSession(requestSession))
+                        recheckRejectedAuthentication(currentEditSession(requestSession))
                         throw YouTubeSessionExpiredException()
                     }
                     if (e.status.value == 404) return
@@ -513,7 +519,7 @@ internal class YouTubePlaylistEdits(
                     hasAuthenticatedSession = true,
                 )
             ) {
-                invalidateExpiredSession(currentEditSession(requestSession))
+                recheckRejectedAuthentication(currentEditSession(requestSession))
                 throw YouTubeSessionExpiredException()
             }
             if (response.status.value == 404) return
@@ -565,7 +571,9 @@ internal class YouTubePlaylistEdits(
                 val before = playlistMembership.snapshot(current, id)
                 val response = requestTube.addToPlaylist(YouTubeClient.WEB_REMIX, id, videoIds)
                 if (response.status.value == 404) throw PlaylistNotFoundException(id)
-                check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
+                if (!response.status.isSuccess()) {
+                    throw PlaylistAddHttpException(response.status, response.headers[HttpHeaders.RetryAfter])
+                }
                 val acknowledgement = response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
                 val status = acknowledgement["status"]?.jsonPrimitive?.contentOrNull
                 check(status == "STATUS_SUCCEEDED") { "Add song failed with status ${status ?: "missing"}" }

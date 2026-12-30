@@ -17,15 +17,52 @@ import com.metrolist.shared.generated.resources.mulic_settings_sources_sharing_d
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.settings_home_library
 import com.metrolist.shared.generated.resources.settings_home_library_description
+import com.metrolist.shared.generated.resources.settings_mix_description
 import com.metrolist.shared.generated.resources.settings_more_options
 import com.metrolist.shared.generated.resources.settings_navigation_gestures
 import com.metrolist.shared.generated.resources.settings_navigation_gestures_description
 import com.metrolist.shared.generated.resources.settings_queue_description
+import com.metrolist.shared.ui.components.mixingTitle
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun organizeSettingsRegistry(registry: SettingsUiRegistry): SettingsUiRegistry {
+internal fun organizeSettingsRegistry(
+    registry: SettingsUiRegistry,
+    includeExtendedSubpages: Boolean = true,
+): SettingsUiRegistry {
     val moreSettings = stringResource(Res.string.settings_more_options)
+    if (!includeExtendedSubpages) {
+        return registry
+            .withSubpage(
+                SettingsPageId.APPEARANCE,
+                SettingsPageId.APPEARANCE_NAVIGATION,
+                stringResource(Res.string.settings_navigation_gestures),
+                stringResource(Res.string.settings_navigation_gestures_description),
+                moreSettings,
+                groupIds = setOf("tabs", "gestures", "misc"),
+            ).withSubpage(
+                SettingsPageId.PLAYER,
+                SettingsPageId.PLAYER_QUEUE,
+                stringResource(Res.string.queue),
+                stringResource(Res.string.settings_queue_description),
+                moreSettings,
+                groupIds = setOf("queue"),
+            ).withSubpage(
+                SettingsPageId.PLAYER,
+                SettingsPageId.PLAYER_MIX,
+                mixingTitle(),
+                stringResource(Res.string.settings_mix_description),
+                moreSettings,
+                groupIds = setOf("mix"),
+            ).withSubpage(
+                SettingsPageId.CONTENT,
+                SettingsPageId.CONTENT_HOME,
+                stringResource(Res.string.settings_home_library),
+                stringResource(Res.string.settings_home_library_description),
+                moreSettings,
+                groupIds = setOf("homeSections", "autoPlaylists"),
+            )
+    }
     return registry
         .withSubpage(
             SettingsPageId.APPEARANCE,
@@ -55,6 +92,13 @@ internal fun organizeSettingsRegistry(registry: SettingsUiRegistry): SettingsUiR
             stringResource(Res.string.settings_queue_description),
             moreSettings,
             groupIds = setOf("queue"),
+        ).withSubpage(
+            SettingsPageId.PLAYER,
+            SettingsPageId.PLAYER_MIX,
+            mixingTitle(),
+            stringResource(Res.string.settings_mix_description),
+            moreSettings,
+            groupIds = setOf("mix"),
         ).withSubpage(
             SettingsPageId.PLAYER,
             SettingsPageId.PLAYER_DEVICES,

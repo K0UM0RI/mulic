@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -188,6 +187,7 @@ import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
 import com.metrolist.android.ui.component.FloatingTopAppBar
+import com.metrolist.android.ui.component.LocalSwipeFeedback
 import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.component.TopBarIconButton
 import com.metrolist.android.ui.component.floatingBarCircle
@@ -340,6 +340,7 @@ import com.metrolist.shared.ui.components.SendspinPairingHost
 import com.metrolist.shared.ui.components.UnavailableSongSnackbar
 import com.metrolist.shared.ui.components.lyrics.LyricsTranslationSnackbar
 import com.metrolist.shared.ui.components.rememberBottomSheetState
+import com.metrolist.shared.ui.components.showSwipeFeedback
 import com.metrolist.shared.ui.design.expressive.components.expressiveMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -383,8 +384,13 @@ import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
+import com.metrolist.shared.ui.theme.spatialMotion
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.LocalContentBackdrop
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
+import com.metrolist.shared.ui.utils.contentBackdropSource
+import com.metrolist.shared.ui.utils.derivedInset
+import com.metrolist.shared.ui.utils.rememberContentBackdrop
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.WHITESPACE_REGEX
 import com.metrolist.shared.utils.extractListenTogetherRoomCode
@@ -802,6 +808,10 @@ fun MetrolistApp(
         }
         PlaylistSaveFeedback(snackbarHostState)
         val addToPlaylist = rememberSongsPlaylistAdder(database)
+        val onSwipeFeedback: (String) -> Unit =
+            remember(snackbarHostState, coroutineScope) {
+                { message -> coroutineScope.launch { snackbarHostState.showSwipeFeedback(message) } }
+            }
 
         val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle()
         val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
@@ -861,9 +871,13 @@ fun MetrolistApp(
         val useDesktopUi = adaptiveLayout.formFactor == AdaptiveFormFactor.DESKTOP
         val useDesktopMiniPlayer =
             shouldUseDesktopMiniPlayer(useDesktopUi, LocalConfiguration.current.smallestScreenWidthDp, Settings.shared.miniPlayerType)
-        val captionHeight = WindowInsets.captionBar.getTop(LocalDensity.current)
-        val statusBarHeight = WindowInsets.statusBars.getTop(LocalDensity.current)
-        val hasDesktopCaption = shouldUseDesktopCaption(Build.VERSION.SDK_INT, captionHeight, useDesktopLayout, statusBarHeight)
+        val captionBar = WindowInsets.captionBar
+        val statusBars = WindowInsets.statusBars
+        val captionHeight = derivedInset(captionBar) { captionBar.getTop(this) }
+        val hasDesktopCaption =
+            derivedInset(captionBar, statusBars, useDesktopLayout) {
+                shouldUseDesktopCaption(Build.VERSION.SDK_INT, captionBar.getTop(this), useDesktopLayout, statusBars.getTop(this))
+            }
         // A remote reaches the rail and the mini player only through the page's edge, so TV pages always keep the rail.
         val shouldShowNavigationBar =
             isAndroidTv ||
@@ -926,24 +940,26 @@ fun MetrolistApp(
         }
 
         // Reserve navigation space while system bars return from immersive playback.
-        val navigationBarBottomPadding = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+        val stableNavigationBars = WindowInsets.navigationBarsIgnoringVisibility
+        val navigationBarBottomPadding = derivedInset(stableNavigationBars) { stableNavigationBars.getBottom(this).toDp() }
         var navigationBarContentInset by remember(navigationSuiteType, useFloatingNavBar, density) { mutableStateOf(0.dp) }
         var floatingNavBarHeight by remember(navigationSuiteType, useFloatingNavBar, density) { mutableStateOf(0.dp) }
-        val nonImeSafeBottom =
-            WindowInsets.systemBars
-                .union(WindowInsets.displayCutout)
-                .asPaddingValues()
-                .calculateBottomPadding()
+        val systemBars = WindowInsets.systemBars
+        val displayCutout = WindowInsets.displayCutout
+        val mandatoryGestures = WindowInsets.mandatorySystemGestures
         val safeBottomPadding =
-            maxOf(
-                navigationBarBottomPadding,
-                nonImeSafeBottom,
-                WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding(),
-            )
+            derivedInset(stableNavigationBars, systemBars, displayCutout, mandatoryGestures) {
+                maxOf(
+                    stableNavigationBars.getBottom(this),
+                    systemBars.getBottom(this),
+                    displayCutout.getBottom(this),
+                    mandatoryGestures.getBottom(this),
+                ).toDp()
+            }
         val navigationVisibilityProgress =
             animateFloatAsState(
                 targetValue = if (shouldShowNavigationBar) 1f else 0f,
-                animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                animationSpec = spatialMotion(spring(dampingRatio = 0.9f, stiffness = 700f)),
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
@@ -1452,7 +1468,7 @@ fun MetrolistApp(
                             playerBottomSheetState.targetAnchor != EXPANDED_ANCHOR
                         ) {
                             playerBottomSheetState.collapse(
-                                spring(dampingRatio = 0.9f, stiffness = 700f),
+                                spatialMotion(spring(dampingRatio = 0.9f, stiffness = 700f)),
                             )
                         }
                     }
@@ -1473,6 +1489,7 @@ fun MetrolistApp(
                         }
                     }
 
+                    val miniPlayerBackdrop = rememberContentBackdrop(Settings.shared.miniPlayerContentBlur && shouldRenderMiniPlayer)
                     Box(Modifier.fillMaxSize()) {
                         val playerHandlesBack by remember(playerBottomSheetState) {
                             derivedStateOf { playerBottomSheetState.progress > 0.2f && !playerBottomSheetState.isDismissed }
@@ -1496,6 +1513,7 @@ fun MetrolistApp(
                             LocalFloatingNavBar provides useFloatingNavBar,
                             LocalPlayerExpanded provides isPlayerExpanded,
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
+                            LocalSwipeFeedback provides onSwipeFeedback,
                             LocalImmersiveContent provides immersiveContent,
                         ) {
                             MetrolistNavigationScaffold(
@@ -1547,7 +1565,7 @@ fun MetrolistApp(
                                             } else {
                                                 Modifier
                                             },
-                                        ),
+                                        ).contentBackdropSource(miniPlayerBackdrop),
                             ) {
                                 Column(
                                     // Measure the full content slot before the import card and top inset reduce the scaffold.
@@ -2052,7 +2070,8 @@ fun MetrolistApp(
                             preserveContentWhenCollapsed = true,
                             morphCollapsedContainer = true,
                             collapsedContent = {
-                                if (shouldRenderMiniPlayer) {
+                                if (!shouldRenderMiniPlayer) return@BottomSheet
+                                CompositionLocalProvider(LocalContentBackdrop provides miniPlayerBackdrop) {
                                     MiniPlayer(
                                         useDesktopLayout = useDesktopMiniPlayer,
                                         isVisible = !immersiveContent.value && !playerBottomSheetState.isDismissed,
@@ -2163,13 +2182,16 @@ fun MetrolistApp(
                                             .union(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
                                             .union(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                     } else {
-                                        horizontalSystemBars.only(WindowInsetsSides.Horizontal)
+                                        horizontalSystemBars
+                                            .only(WindowInsetsSides.Horizontal)
+                                            .union(WindowInsets(bottom = miniPlayerCollapsedBound))
+                                            .union(WindowInsets.ime.only(WindowInsetsSides.Bottom))
                                     },
                                 ).padding(
                                     if (isPlayerExpandedOrExpanding) {
                                         PaddingValues(top = 12.dp, start = 16.dp, end = 16.dp)
                                     } else {
-                                        PaddingValues(bottom = miniPlayerCollapsedBound + 16.dp)
+                                        PaddingValues(bottom = 16.dp)
                                     },
                                 ).zIndex(100f),
                     ) { snackbarData ->

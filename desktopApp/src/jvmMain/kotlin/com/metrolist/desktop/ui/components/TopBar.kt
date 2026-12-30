@@ -200,6 +200,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.dimmed
+import com.metrolist.shared.ui.theme.spatialMotion
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
@@ -572,7 +574,7 @@ fun DesktopWindowScope.TopBarWithPlayer(
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                                color = colorScheme.onPrimaryContainer.dimmed(0.7f),
                                                 modifier =
                                                     Modifier.playbackMarquee(
                                                         iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
@@ -1024,7 +1026,7 @@ fun M3ExpressiveSearchBar(
 
     val animatedWidth by animateDpAsState(
         targetValue = if (isSearchFocused) searchWidth + 36.dp else searchWidth,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = 350f),
+        animationSpec = spatialMotion(spring(dampingRatio = 0.75f, stiffness = 350f)),
     )
 
     val shortcutBadgeText = if (OsUtil.isMac) "⌘K" else "Ctrl+K"
@@ -1163,7 +1165,7 @@ fun M3ExpressiveSearchBar(
                             if (searchText.isEmpty()) {
                                 Text(
                                     stringResource(Res.string.search_placeholder),
-                                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    color = colorScheme.onSurfaceVariant.dimmed(0.7f),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -1194,7 +1196,7 @@ fun M3ExpressiveSearchBar(
                                 Text(
                                     text = shortcutBadgeText,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, fontSize = 11.sp),
-                                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                    color = colorScheme.onSurfaceVariant.dimmed(0.75f),
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
@@ -1279,7 +1281,7 @@ fun M3ExpressiveSearchBar(
                                     MetrolistIcons.Default.Close,
                                     stringResource(Res.string.remove_from_search_history, query),
                                     modifier = Modifier.size(16.dp),
-                                    tint = iconColor.copy(alpha = 0.7f),
+                                    tint = iconColor.dimmed(0.7f),
                                 )
                             }
                         }
@@ -1311,28 +1313,32 @@ fun ExpressiveDownloadIndicatorPill(
                 expandHorizontally(
                     expandFrom = Alignment.End,
                     animationSpec =
-                        spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
+                        spatialMotion(
+                            spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
                         ),
                 ) +
                 scaleIn(
                     initialScale = 0.8f,
                     animationSpec =
-                        spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
+                        spatialMotion(
+                            spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
                         ),
                 ),
         exit =
             fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
                 shrinkHorizontally(
                     shrinkTowards = Alignment.End,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = spatialMotion(spring(stiffness = Spring.StiffnessMediumLow)),
                 ) +
                 scaleOut(
                     targetScale = 0.8f,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = spatialMotion(spring(stiffness = Spring.StiffnessMediumLow)),
                 ),
     ) {
         val progresses = LibraryState.downloadProgress
