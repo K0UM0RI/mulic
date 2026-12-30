@@ -6,11 +6,11 @@
     <a href="LICENSE"><img src="https://img.shields.io/github/license/K0UM0RI/mulic?style=for-the-badge&labelColor=0d1117" alt="License" /></a>
     <a href="https://github.com/K0UM0RI/mulic/releases"><img src="https://img.shields.io/github/downloads/K0UM0RI/mulic/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
     <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android APK" />
-    <img src="https://img.shields.io/badge/Windows-x64%20Portable-0078D6?style=for-the-badge&logo=windows&logoColor=white&labelColor=0d1117" alt="Windows x64 Portable" />
+    <img src="https://img.shields.io/badge/Windows-x64%20Installer-0078D6?style=for-the-badge&logo=windows&logoColor=white&labelColor=0d1117" alt="Windows x64 Installer" />
   </p>
   <p>
     <a href="https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic.apk">Download Android APK</a> ·
-    <a href="https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Desktop-Windows.zip">Download Windows ZIP</a> ·
+    <a href="https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Setup-Windows.exe">Download Windows Installer</a> ·
     <a href="https://k0um0ri.github.io/mulic/">Website</a> ·
     <a href="https://k0um0ri.github.io/mulic/privacy.html">Privacy Policy</a> ·
     <a href="https://k0um0ri.github.io/mulic/terms.html">Terms of Service</a>
@@ -22,7 +22,7 @@
 | Platform | Download | Notes |
 | :--- | :--- | :--- |
 | **Android (Universal APK)** | [`Mulic.apk`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic.apk) | Signed universal APK (`com.koumori.mulic`) with in-app self-updater. |
-| **Windows (x64 Portable)** | [`Mulic-Desktop-Windows.zip`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Desktop-Windows.zip) | Extract and run `Mulic.exe`. Includes self-contained runtime and FFmpeg; no installer required. |
+| **Windows (x64 Installer)** | [`Mulic-Setup-Windows.exe`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Setup-Windows.exe) | Per-user installer (no admin required) with Start Menu shortcut and seamless silent in-app updates. |
 | **Checksums** | [`SHA256SUMS.txt`](https://github.com/K0UM0RI/mulic/releases/latest/download/SHA256SUMS.txt) | SHA-256 verification hashes for all release artifacts. |
 
 > **Note:** Windows builds are currently unsigned, so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway** to start the app.
