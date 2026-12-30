@@ -1143,7 +1143,7 @@ class AudioCacheManager(
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ) = withContext(Dispatchers.IO) {
         requireDownloadableAudioResource(resource)
-        storageLock.song(song.id) { storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress) }
+        storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress)
     }
 
     // Saves a complete song-cache entry as the download without resolving a stream, so it also works offline.
@@ -1157,7 +1157,7 @@ class AudioCacheManager(
                 val entry = database.dao().cachedAudio(song.id)
                 if (entry?.kind != KIND_CACHE || audioSize(entry.filePath) != entry.fileSize) return@song false
                 val resource = cachedPlaybackResource(song, entry, entry.fileSize)
-                storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress, promoteCache = true)
+                storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress, promoteCache = true, storageLocked = true)
                 true
             }
         }
@@ -1174,8 +1174,14 @@ class AudioCacheManager(
         allowSabrDownload: Boolean = true,
         cacheMayPublish: () -> Boolean = { true },
         promoteCache: Boolean = false,
+        storageLocked: Boolean = false,
     ) {
-        val existing = database.dao().cachedAudio(song.id)
+        val existing =
+            if (kind == KIND_DOWNLOAD && !storageLocked) {
+                storageLock.song(song.id) { database.dao().cachedAudio(song.id) }
+            } else {
+                database.dao().cachedAudio(song.id)
+            }
         if (existing?.kind == kind) {
             val available =
                 if (kind == KIND_DOWNLOAD) {
@@ -1298,10 +1304,11 @@ class AudioCacheManager(
             check(control?.isCancelled != true) { "Download cancelled" }
             val sourceBytes = sourceFile.length()
             val publish: suspend () -> String = {
+                val currentExisting = if (kind == KIND_DOWNLOAD && !storageLocked) database.dao().cachedAudio(song.id) else existing
                 val extension = extensionForMimeType(storedMimeType)
                 val baseName = if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) downloadFileBaseName(song) else safeId
                 val storedPath =
-                    publishStoredAudio(existing, {
+                    publishStoredAudio(currentExisting, {
                         if (kind == KIND_DOWNLOAD && isShared(kind)) {
                             publishSharedAudio(
                                 sourceFile,
@@ -1363,8 +1370,10 @@ class AudioCacheManager(
                         evictIfNeeded(sourceBytes, completedTemporaryBytes = sourceBytes, storageLocked = true)
                         publish()
                     }
-                } else {
+                } else if (storageLocked) {
                     publish()
+                } else {
+                    storageLock.song(song.id) { publish() }
                 } ?: return
             scanIfShared(storedPath, storedMimeType, kind, song)
             if (kind == KIND_DOWNLOAD) {
