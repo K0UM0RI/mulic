@@ -17,6 +17,7 @@ import com.metrolist.shared.mulic.MulicStatsSyncPayload
 import com.metrolist.shared.mulic.deleteMulicStatsEvents
 import com.metrolist.shared.mulic.exportMulicStatsEvents
 import com.metrolist.shared.mulic.importMulicStatsEvents
+import com.metrolist.shared.mulic.settingsEditedSince
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -475,10 +476,11 @@ object MulicDriveStatsSyncManager {
                 }
             }
             val remotePayload = MulicSettingsSyncMerger.mergeRemotePayloads(remotePayloads)
+            val localTimestamps = prefs.settingsTimestamps
             val mergeResult =
                 MulicSettingsSyncMerger.merge(
                     local = Settings.shared.exportSyncSettings(),
-                    localTimestamps = prefs.settingsTimestamps,
+                    localTimestamps = localTimestamps,
                     localDeviceId = prefs.deviceId,
                     remote = remotePayload,
                     excludedKeys = Settings.shared.syncExcludedKeys,
@@ -536,13 +538,15 @@ object MulicDriveStatsSyncManager {
                 }
             }
 
+            val editedDuringSync = prefs.settingsTimestamps.settingsEditedSince(localTimestamps).keys
+            val toApply = mergeResult.toApplyLocally.filterNot { it.key in editedDuringSync }
             val appliedCount =
-                if (mergeResult.toApplyLocally.isNotEmpty()) {
-                    Settings.shared.importSyncSettings(mergeResult.toApplyLocally)
+                if (toApply.isNotEmpty()) {
+                    Settings.shared.importSyncSettings(toApply)
                 } else {
                     0
                 }
-            prefs.replaceSettingsTimestamps(mergeResult.mergedTimestamps)
+            prefs.replaceSettingsTimestamps(mergeResult.mergedTimestamps, readBefore = localTimestamps)
             return appliedCount
         }
         throw IOException("Google Drive settings changed concurrently after $MAX_SYNC_ATTEMPTS attempts. Please retry sync.")

@@ -20,6 +20,7 @@ import com.metrolist.shared.mulic.MulicStatsSyncPayload
 import com.metrolist.shared.mulic.deleteMulicStatsEvents
 import com.metrolist.shared.mulic.exportMulicStatsEvents
 import com.metrolist.shared.mulic.importMulicStatsEvents
+import com.metrolist.shared.mulic.settingsEditedSince
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -515,10 +516,11 @@ object MulicDesktopDriveSyncManager {
                 }
             }
             val remotePayload = MulicSettingsSyncMerger.mergeRemotePayloads(remotePayloads)
+            val localTimestamps = MulicDesktopDrivePrefs.settingsTimestamps
             val mergeResult =
                 MulicSettingsSyncMerger.merge(
                     local = Settings.shared.exportSyncSettings(),
-                    localTimestamps = MulicDesktopDrivePrefs.settingsTimestamps,
+                    localTimestamps = localTimestamps,
                     localDeviceId = MulicDesktopDrivePrefs.deviceId,
                     remote = remotePayload,
                     excludedKeys = Settings.shared.syncExcludedKeys,
@@ -582,22 +584,26 @@ object MulicDesktopDriveSyncManager {
                 }
             }
 
-            val toApply =
-                mergeResult.toApplyLocally.filterNot { setting ->
-                    if (setting.key == "appFont") {
-                        val option = FontOption.entries.firstOrNull { it.name == setting.value }
-                        option != null && !DesktopFontManager.isAvailable(option)
-                    } else {
-                        false
-                    }
-                }
+            val unavailableFonts =
+                mergeResult.toApplyLocally
+                    .filter { setting ->
+                        if (setting.key == "appFont") {
+                            val option = FontOption.entries.firstOrNull { it.name == setting.value }
+                            option != null && !DesktopFontManager.isAvailable(option)
+                        } else {
+                            false
+                        }
+                    }.mapTo(mutableSetOf()) { it.key }
+            val applicable = mergeResult.withoutApplying(unavailableFonts, localTimestamps)
+            val editedDuringSync = MulicDesktopDrivePrefs.settingsTimestamps.settingsEditedSince(localTimestamps).keys
+            val toApply = applicable.toApplyLocally.filterNot { it.key in editedDuringSync }
             val appliedCount =
                 if (toApply.isNotEmpty()) {
                     Settings.shared.importSyncSettings(toApply)
                 } else {
                     0
                 }
-            MulicDesktopDrivePrefs.replaceSettingsTimestamps(mergeResult.mergedTimestamps)
+            MulicDesktopDrivePrefs.replaceSettingsTimestamps(applicable.mergedTimestamps, readBefore = localTimestamps)
             return appliedCount
         }
         throw IOException("Google Drive settings changed concurrently after $MAX_SYNC_ATTEMPTS attempts. Please retry sync.")
