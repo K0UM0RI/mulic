@@ -128,12 +128,17 @@ val desktopMemoryJvmArgs =
         "-Xss512k",
         "-XX:+UseG1GC",
         "-XX:MaxGCPauseMillis=20",
+        // NativeMemoryTrimmer calls System.gc(); collect concurrently and hand unused heap back to the OS.
+        "-XX:+ExplicitGCInvokesConcurrent",
+        "-XX:MinHeapFreeRatio=10",
+        "-XX:MaxHeapFreeRatio=30",
+        "-XX:G1PeriodicGCInterval=60000",
         "-XX:TrimNativeHeapInterval=5000",
         "-XX:+UseCompactObjectHeaders",
         "-Djdk.nio.maxCachedBufferSize=65536",
         "-Dkotlinx.coroutines.scheduler.core.pool.size=4",
         "-Dkotlinx.coroutines.io.parallelism=8",
-        "-Dskiko.gpu.resourceCacheLimit=128m",
+        "-Dskiko.gpu.resourceCacheLimit=32m",
         "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
         "-Dorg.bytedeco.javacpp.maxBytes=0",
     )
@@ -957,7 +962,6 @@ afterEvaluate {
             launcherJvmArgs.addAll(
                 "-Dmetrolist.cds.cache=$cdsCache",
                 "-Xshare:auto",
-                "-XX:+VerifySharedSpaces",
                 "-XX:+AutoCreateSharedArchive",
             )
             val cache = cdsCache

@@ -262,6 +262,10 @@ probe_cursor() {
     command -v timeout >/dev/null 2>&1 || return 1
     timeout --kill-after=1s 2s "$@" 2>/dev/null
 }
+is_hyprland() {
+    [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && return 0
+    case "${XDG_CURRENT_DESKTOP:-}" in *[Hh]yprland*) return 0 ;; *) return 1 ;; esac
+}
 if [ -z "$XCURSOR_THEME" ]; then
     case "$XDG_CURRENT_DESKTOP:$KDE_FULL_SESSION" in
         *KDE*|*:true)
@@ -269,7 +273,10 @@ if [ -z "$XCURSOR_THEME" ]; then
                 probe_cursor kreadconfig5 --file kcminputrc --group Mouse --key cursorTheme)"
             ;;
         *)
-            CURSOR_THEME="$(probe_cursor hyprctl getoption cursor:theme | sed -n 's/.*string: *//p')"
+            CURSOR_THEME=
+            if is_hyprland; then
+                CURSOR_THEME="$(probe_cursor hyprctl getoption cursor:theme | sed -n 's/.*string: *//p')"
+            fi
             if [ -z "$CURSOR_THEME" ]; then
                 CURSOR_THEME="$(probe_cursor gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'")"
             fi
@@ -282,7 +289,11 @@ if [ -z "$XCURSOR_THEME" ]; then
 fi
 
 if [ -z "$XCURSOR_SIZE" ]; then
-    CURSOR_SIZE="$(probe_cursor xrdb -query | sed -n 's/^Xcursor\.size:[[:space:]]*//p')"
+    CURSOR_SIZE=
+    # Any X11 client, xrdb included, would start XWayland on demand in a native Wayland session.
+    if [ "${GDK_BACKEND:-}" != "wayland" ] || [ "$has_wayland" != "1" ]; then
+        CURSOR_SIZE="$(probe_cursor xrdb -query | sed -n 's/^Xcursor\.size:[[:space:]]*//p')"
+    fi
     if ! [ "$CURSOR_SIZE" -gt 0 ] 2>/dev/null; then
         CURSOR_SIZE=""
     fi
@@ -293,7 +304,9 @@ if [ -z "$XCURSOR_SIZE" ]; then
                     probe_cursor kreadconfig5 --file kcminputrc --group Mouse --key cursorSize)"
                 ;;
             *)
-                CURSOR_SIZE="$(probe_cursor hyprctl getoption cursor:size | sed -n 's/.*int: *//p')"
+                if is_hyprland; then
+                    CURSOR_SIZE="$(probe_cursor hyprctl getoption cursor:size | sed -n 's/.*int: *//p')"
+                fi
                 if [ -z "$CURSOR_SIZE" ] && [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_SESSION_TYPE" != "wayland" ]; then
                     CURSOR_SIZE="$(probe_cursor gsettings get org.gnome.desktop.interface cursor-size)"
                 fi

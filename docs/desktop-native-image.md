@@ -2,7 +2,7 @@
 
 ## Targets
 
-The native build uses Serial GC, `-Os`, a 16 MiB initial heap, 8 MiB caps on the young generation and retained free heap (`MaxNewSize`, `MaxHeapFree`), and a maximum heap of 25% of physical RAM through GraalVM's [`MaximumHeapSizePercent`](https://www.graalvm.org/jdk25/reference-manual/native-image/optimizations-and-performance/MemoryManagement/#serial-garbage-collector). A fixed 384 MiB ceiling exhausted the heap in reported Windows crashes. It compiles with `-march=compatibility`, because GraalVM's default x86-64-v3 target exits on CPUs without AVX2, FMA or BMI2 and its default ARM target excludes Raspberry Pi 4 class cores.
+The native build uses Serial GC, `-Os`, a 16 MiB initial heap, a 16 MiB cap on the young generation (`MaxNewSize`), an 8 MiB cap on retained free heap (`MaxHeapFree`), and a maximum heap of 25% of physical RAM through GraalVM's [`MaximumHeapSizePercent`](https://www.graalvm.org/jdk25/reference-manual/native-image/optimizations-and-performance/MemoryManagement/#serial-garbage-collector). A fixed 384 MiB ceiling exhausted the heap in reported Windows crashes. It compiles with `-march=compatibility`, because GraalVM's default x86-64-v3 target exits on CPUs without AVX2, FMA or BMI2 and its default ARM target excludes Raspberry Pi 4 class cores.
 
 GraalVM downloads and SHA-256 hashes are pinned in [graalvm-pins.json](../scripts/graalvm-pins.json), from [Oracle's release metadata](https://www.oracle.com/a/tech/docs/graalvm-25.0.5.1.json). Builder overrides must meet the pinned Java update level. Install the pinned builder with `scripts/desktop-native-image/toolchain.py` and pass its location with `--graalvm` or `GRAALVM_HOME`. Keep it on disk, not under a RAM-backed `/tmp`.
 
@@ -84,7 +84,7 @@ The tracing agent's output and the Nucleus-derived metadata live under [the expe
 
 ## Test and inspect
 
-Native executables warn on a missing registration and fall back as the JVM would, because a trace cannot cover every locale's resources. The smoke runner keeps warning mode so every missing registration reaches the logs, then fails on any of them; exit mode would lose the report in the buffered logger. It runs with `-Duser.language=fr` so localized JDK resources are covered. Windows service runners have no desktop, so they run the strict backend probe instead of the GUI smoke.
+Native executables warn on a missing registration and fall back as the JVM would, because a trace cannot cover every locale's resources. The smoke runner keeps warning mode so every missing registration reaches the logs, then fails on any of them; exit mode would lose the report in the buffered logger. It runs with `-Duser.language=fr` so localized JDK resources are covered. `native_image.py` includes JDK locale data only for the languages with a `values-*/strings.xml` catalog, their base languages and English; a system locale outside that set formats dates and names with root data. Windows service runners have no desktop, so they run the strict backend probe instead of the GUI smoke.
 
 ```sh
 xvfb-run -a -s '-screen 0 1440x1000x24' \

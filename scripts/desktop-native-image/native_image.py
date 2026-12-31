@@ -166,6 +166,23 @@ def windows_resources(work, version, rc=None):
     return output
 
 
+RESOURCES = ROOT / 'shared/src/commonMain/composeResources'
+# Android resource directories keep the ISO 639 codes that BCP 47 replaced.
+LEGACY_LANGUAGES = {'in': 'id', 'iw': 'he', 'ji': 'yi'}
+
+
+def bundled_locales(resources=RESOURCES):
+    """BCP 47 tags of the translated string catalogs and their base languages, as the app's language list needs them."""
+    tags = {'en'}
+    for catalog in resources.glob('values-*/strings.xml'):
+        qualifier = catalog.parent.name.removeprefix('values-')
+        tag = qualifier[2:].replace('+', '-') if qualifier.startswith('b+') else re.sub(r'-r(?=[A-Z]{2}$)', '-', qualifier)
+        language, *rest = tag.split('-')
+        language = LEGACY_LANGUAGES.get(language, language)
+        tags.update([language, '-'.join([language, *rest])])
+    return sorted(tags)
+
+
 def macos_deployment_target(graal):
     return os.environ.get('MACOSX_DEPLOYMENT_TARGET') or macos_minimum_version([graal / 'lib/libawt.dylib'])
 
@@ -183,7 +200,7 @@ def arguments(graal, work, output, target, experiment=False, agent=None, macos_v
                '--gc=' + (os.environ.get('NATIVE_IMAGE_GC', 'serial') if experiment else 'serial'),
                '--exact-reachability-metadata', '--enable-url-protocols=http,https',
                '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=false',
-               '-H:+AddAllCharsets', '-H:+IncludeAllLocales',
+               '-H:+AddAllCharsets', '-H:IncludeLocales=' + ','.join(bundled_locales()),
                '-H:ConfigurationFileDirectories=' + ','.join(str(p.resolve()) for p in [*configurations(target, agent, experiment), work / 'serialization-config', platform_natives(work, target)])]
     if target.startswith('linux-'):
         # Module opens are fixed at build time; the JVM's runtime flag does not reach the image.
@@ -193,7 +210,7 @@ def arguments(graal, work, output, target, experiment=False, agent=None, macos_v
         options += [
             '-R:MaximumHeapSizePercent=25',
             '-R:MinHeapSize=16m',
-            '-R:MaxNewSize=8m',
+            '-R:MaxNewSize=16m',
             '-R:MaxHeapFree=8m',
             '-R:MissingRegistrationReportingMode=Warn',
         ]
