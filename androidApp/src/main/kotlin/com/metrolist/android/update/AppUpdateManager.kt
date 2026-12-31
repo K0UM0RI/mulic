@@ -35,6 +35,7 @@ import com.metrolist.shared.update.followsNightlyUpdates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -61,6 +62,7 @@ import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 @Serializable
 data class GitHubRelease(
@@ -181,7 +183,7 @@ object AppUpdateManager {
     private val operationMutex = Mutex()
 
     @Volatile private var activeDownload: Call? = null
-    private val autoInstallRunning = AtomicBoolean(false)
+    private val autoInstallJob = AtomicReference<Job?>(null)
 
     @Volatile private var autoInstallFailed = false
 
@@ -213,7 +215,7 @@ object AppUpdateManager {
         attemptToken: String? = null,
     ) {
         val detail = errorMessage.trim().takeIf { it.isNotEmpty() } ?: return
-        if (autoInstallRunning.get()) return
+        if (autoInstallJob.get() != null) return
         val current = mutableState.value
         if (current is AppUpdateState.Downloading || current is AppUpdateState.Downloaded) return
         val activeToken = currentAttemptToken
@@ -239,7 +241,8 @@ object AppUpdateManager {
     }
 
     /** True for a release an automatic update downloaded. Screens must not install it on their own; only the Install button may. */
-    fun isBackgroundUpdate(release: GitHubRelease): Boolean = autoInstallRunning.get() || release.updateKey == backgroundUpdateKey
+    fun isBackgroundUpdate(release: GitHubRelease): Boolean =
+        backgroundUpdateKey != null && (release.updateKey == backgroundUpdateKey || autoInstallJob.get() != null)
 
     val state: StateFlow<AppUpdateState> = mutableState.asStateFlow()
     val releases: StateFlow<List<GitHubRelease>> = mutableReleases.asStateFlow()
@@ -624,12 +627,23 @@ object AppUpdateManager {
         context: Context,
         release: GitHubRelease,
         playbackActive: Flow<Boolean>,
+        onlyIfBackground: Boolean = false,
     ) {
         if (!BuildConfig.UPDATER_ENABLED) return
         // After a failed install (root revoked, Shizuku stopped) wait for the next launch instead of retrying hourly.
         if (autoInstallFailed || !Settings.shared.autoInstallUpdates || !canInstallWithoutPrompt(context)) return
-        if (!autoInstallRunning.compareAndSet(false, true)) return
+        val currentJob = currentCoroutineContext()[Job] ?: return
+        while (true) {
+            val previous = autoInstallJob.get()
+            if (previous == null) {
+                if (autoInstallJob.compareAndSet(null, currentJob)) break
+                continue
+            }
+            if (!previous.isCancelled) return
+            previous.join()
+        }
         try {
+            if (onlyIfBackground && backgroundUpdateKey == null) return
             backgroundUpdateKey = release.updateKey
             try {
                 download(context, release)
@@ -639,13 +653,14 @@ object AppUpdateManager {
                     ?.takeIf { it.release.version == release.version }
                     ?.let { backgroundUpdateKey = it.release.updateKey }
             }
+            if (mutableState.value !is AppUpdateState.Downloaded) return
             playbackActive.first { !it }
             val downloaded = mutableState.value as? AppUpdateState.Downloaded ?: return
             if (downloaded.installing || playbackActive.first()) return
             if (!Settings.shared.autoInstallUpdates || !canInstallWithoutPrompt(context)) return
             if (!install(context, downloaded)) autoInstallFailed = true
         } finally {
-            autoInstallRunning.set(false)
+            autoInstallJob.compareAndSet(currentJob, null)
         }
     }
 
