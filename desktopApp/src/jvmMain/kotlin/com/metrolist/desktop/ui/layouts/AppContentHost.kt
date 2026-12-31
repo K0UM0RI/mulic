@@ -72,6 +72,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_mes
 import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
+import com.metrolist.shared.mulic.MulicMovePlaylistDialogHost
 import com.metrolist.shared.playback.ffmpeg.LinuxAudioOutput
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
@@ -261,6 +262,7 @@ fun AppContentHost(
                 }
             }
         }
+        MulicMovePlaylistDialogHost()
         PopupContent(pendingPlaybackRequest) { request ->
             AlertDialog(
                 onDismissRequest = { pendingPlaybackRequest = null },
