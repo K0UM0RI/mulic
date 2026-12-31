@@ -131,6 +131,7 @@ private fun EditorialFeature(
         OnboardingPage.LANGUAGE_LYRICS,
         OnboardingPage.PLAYBACK,
         OnboardingPage.WELCOME,
+        OnboardingPage.DRIVE_SYNC,
         OnboardingPage.CRASH_REPORTS,
         OnboardingPage.NOTIFICATIONS,
         -> {

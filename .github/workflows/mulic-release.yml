@@ -553,18 +553,71 @@ jobs:
               echo "$CUSTOM_NOTES"
             else
               prev_tag="$(git describe --tags --abbrev=0 --match 'v*.*.*' "${tag}^" 2>/dev/null || git describe --tags --abbrev=0 --match 'v*.*.*' HEAD~1 2>/dev/null || true)"
-              if [[ -n "$prev_tag" ]]; then
-                changelog="$(git log --no-merges --pretty=format:'- %s' "${prev_tag}..HEAD" | grep -Ev '^- (chore\(mulic\): bump appVersion|docs\(mulic\): update site and docs for v)' || true)"
-              else
-                changelog="$(git log --no-merges -n 10 --pretty=format:'- %s' | grep -Ev '^- (chore\(mulic\): bump appVersion|docs\(mulic\): update site and docs for v)' || true)"
-              fi
-              if [[ -n "$changelog" ]]; then
-                echo "### What's Changed"
-                echo ""
-                echo "$changelog"
-              else
-                echo "Release build of Mulic (\`com.koumori.mulic\`)."
-              fi
+              python3 - "$prev_tag" <<'PYEOF'
+import re, subprocess, sys
+
+prev_tag = sys.argv[1]
+rev_range = f"{prev_tag}..HEAD" if prev_tag else "-n10"
+args = ["git", "log", "--no-merges", "--pretty=format:%H%x1f%s"]
+if prev_tag:
+    args.append(rev_range)
+else:
+    args.extend(["-n", "10"])
+
+raw = subprocess.check_output(args, text=True).strip()
+skip_prefix = re.compile(r"^(docs|chore|ci|style|test|build)(\([^)]*\))?:\s*", re.I)
+conv_prefix = re.compile(r"^(feat|fix|perf|refactor)(\([^)]*\))?:\s*", re.I)
+
+both, android, windows = [], [], []
+seen = set()
+
+for line in raw.splitlines():
+    if "\x1f" not in line:
+        continue
+    sha, subject = line.split("\x1f", 1)
+    subject = subject.strip()
+    if skip_prefix.match(subject):
+        continue
+    files = subprocess.check_output(
+        ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", sha], text=True
+    ).splitlines()
+    has_android = any(f.startswith("androidApp/") for f in files)
+    has_desktop = any(f.startswith("desktopApp/") or f == "scripts/mulic-installer.iss" for f in files)
+    has_shared = any(f.startswith("shared/") for f in files)
+    if not (has_android or has_desktop or has_shared):
+        continue
+
+    clean = conv_prefix.sub("", subject).strip()
+    clean = re.sub(r"\s*\(#\d+\)\s*$", "", clean).strip()
+    if not clean:
+        continue
+    clean = clean[0].upper() + clean[1:]
+    if clean.lower() in seen:
+        continue
+    seen.add(clean.lower())
+
+    if has_shared or (has_android and has_desktop):
+        both.append(f"- {clean}")
+    elif has_android:
+        android.append(f"- {clean}")
+    elif has_desktop:
+        windows.append(f"- {clean}")
+
+if both or android or windows:
+    if both:
+        print("### Both\n")
+        print("\n".join(both))
+        print()
+    if android:
+        print("### Android\n")
+        print("\n".join(android))
+        print()
+    if windows:
+        print("### Windows\n")
+        print("\n".join(windows))
+else:
+    print("Maintenance and stability improvements.")
+PYEOF
             fi
             echo ""
             echo "### Downloads & Verification"

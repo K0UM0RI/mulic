@@ -22,7 +22,7 @@
 | Platform | Download | Notes |
 | :--- | :--- | :--- |
 | **Android (Universal APK)** | [`Mulic.apk`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic.apk) | Signed universal APK (`com.koumori.mulic`) with in-app self-updater. |
-| **Windows (x64 Installer)** | [`Mulic-Setup-Windows.exe`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Setup-Windows.exe) | Per-user installer (no admin required) with Start Menu shortcut and seamless silent in-app updates. |
+| **Windows (x64 Installer)** | [`Mulic-Setup-Windows.exe`](https://github.com/K0UM0RI/mulic/releases/latest/download/Mulic-Setup-Windows.exe) | Windows installer supporting all-users (`Program Files`, UAC) or current-user install, with Start Menu shortcut and seamless in-app updates. |
 | **Checksums** | [`SHA256SUMS.txt`](https://github.com/K0UM0RI/mulic/releases/latest/download/SHA256SUMS.txt) | SHA-256 verification hashes for all release artifacts. |
 
 > **Note:** Windows builds are currently unsigned, so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway** to start the app.

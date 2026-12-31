@@ -12,6 +12,8 @@ import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.rememberMarkdownState
+import com.metrolist.shared.mulic.filterMulicReleaseNotes
+import com.metrolist.shared.utils.isDesktop
 
 @Composable
 fun GitHubMarkdown(
@@ -72,7 +74,7 @@ internal fun linkGitHubMentions(markdown: String): String {
 
 @Composable
 fun rememberReleaseNotesState(content: String): State {
-    val linkedMentions = remember(content) { linkGitHubMentions(content) }
+    val linkedMentions = remember(content) { linkGitHubMentions(filterMulicReleaseNotes(content, isDesktop)) }
     val state by rememberMarkdownState(linkedMentions).state.collectAsState()
     return state
 }

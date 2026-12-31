@@ -1,6 +1,7 @@
 package com.metrolist.android.onboarding
 
 import android.Manifest
+import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +23,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.locale.rememberAppLanguageChoices
+import com.metrolist.android.mulic.DriveConsentRequiredException
+import com.metrolist.android.mulic.DriveSignInResult
+import com.metrolist.android.mulic.MulicDriveAppDataClient
+import com.metrolist.android.mulic.MulicDriveStatsSyncManager
 import com.metrolist.android.utils.isAndroidCrashReportingAvailable
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.brand_discord
@@ -30,6 +36,13 @@ import com.metrolist.shared.generated.resources.brand_google
 import com.metrolist.shared.generated.resources.brand_lastfm
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.finish
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_connect
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_connected_desc
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_desc
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_skip
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_title
+import com.metrolist.shared.mulic.MulicFeatures
+import org.koin.compose.koinInject
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.onboarding_begin_setup
 import com.metrolist.shared.generated.resources.onboarding_continue_without_migration
@@ -86,6 +99,7 @@ internal fun OnboardingScreen(
         remember(hasLegacyInstallation, libraryStartedFresh) {
             buildList {
                 add(OnboardingPage.WELCOME)
+                if (MulicFeatures.DRIVE_APPDATA_STATS_SYNC) add(OnboardingPage.DRIVE_SYNC)
                 if (hasLegacyInstallation && !libraryStartedFresh) add(OnboardingPage.MIGRATION)
                 if (hasLegacyInstallation && !libraryStartedFresh) add(OnboardingPage.MIGRATION_COMPLETE)
                 if (isAndroidCrashReportingAvailable()) add(OnboardingPage.CRASH_REPORTS)
@@ -100,9 +114,47 @@ internal fun OnboardingScreen(
     var startingFresh by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val database: MusicDatabase = koinInject()
+    val driveState by MulicDriveStatsSyncManager.state.collectAsState()
     val migrationInProgress by migration.operationInProgress.collectAsState()
     val migrationResult by migration.operationResult.collectAsState()
-    val working = migrationInProgress
+    val working = migrationInProgress || driveState.isSyncing
+
+    val driveConsentLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                scope.launch {
+                    MulicDriveStatsSyncManager.syncNow(context, database).onFailure { err ->
+                        error = err.message
+                    }
+                }
+            }
+        }
+    val driveSignInLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            when (val parsed = MulicDriveAppDataClient.parseSignInResult(result.data)) {
+                DriveSignInResult.Cancelled -> Unit
+                is DriveSignInResult.Failure -> error = parsed.message
+                is DriveSignInResult.Success -> {
+                    error = null
+                    scope.launch {
+                        MulicDriveStatsSyncManager
+                            .onAccountConnected(
+                                context,
+                                parsed.data.email,
+                                database,
+                                accountOverride = parsed.data.account,
+                            ).onFailure { err ->
+                                if (err is DriveConsentRequiredException) {
+                                    driveConsentLauncher.launch(err.consentIntent)
+                                } else {
+                                    error = err.message
+                                }
+                            }
+                    }
+                }
+            }
+        }
 
     fun nextPage() {
         error = null
@@ -166,7 +218,9 @@ internal fun OnboardingScreen(
                     page.title()
                 },
             description =
-                if (page == OnboardingPage.MIGRATION && pageError != null) {
+                if (page == OnboardingPage.DRIVE_SYNC && driveState.connectedEmail != null) {
+                    stringResource(Res.string.mulic_onboarding_drive_connected_desc, driveState.connectedEmail.orEmpty())
+                } else if (page == OnboardingPage.MIGRATION && pageError != null) {
                     stringResource(Res.string.onboarding_migration_recovery_description)
                 } else if (page == OnboardingPage.MIGRATION_COMPLETE && accounts.isEmpty()) {
                     stringResource(Res.string.onboarding_library_migrated_description)
@@ -176,6 +230,7 @@ internal fun OnboardingScreen(
             icon =
                 when (page) {
                     OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
+                    OnboardingPage.DRIVE_SYNC -> MetrolistIcons.Outlined.CloudUpload
                     OnboardingPage.MIGRATION -> MetrolistIcons.Outlined.LibraryMusic
                     OnboardingPage.MIGRATION_COMPLETE -> MetrolistIcons.Filled.Check
                     OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
@@ -190,6 +245,14 @@ internal fun OnboardingScreen(
                 when (page) {
                     OnboardingPage.WELCOME -> {
                         stringResource(Res.string.onboarding_begin_setup)
+                    }
+
+                    OnboardingPage.DRIVE_SYNC -> {
+                        if (driveState.connectedEmail == null) {
+                            stringResource(Res.string.mulic_onboarding_drive_connect)
+                        } else {
+                            stringResource(Res.string.continue_action)
+                        }
                     }
 
                     OnboardingPage.MIGRATION -> {
@@ -220,6 +283,10 @@ internal fun OnboardingScreen(
                 when (page) {
                     OnboardingPage.WELCOME -> {
                         null
+                    }
+
+                    OnboardingPage.DRIVE_SYNC -> {
+                        if (driveState.connectedEmail == null) stringResource(Res.string.mulic_onboarding_drive_skip) else null
                     }
 
                     OnboardingPage.MIGRATION -> {
@@ -253,6 +320,17 @@ internal fun OnboardingScreen(
                 when (page) {
                     OnboardingPage.WELCOME -> {
                         nextPage()
+                    }
+
+                    OnboardingPage.DRIVE_SYNC -> {
+                        if (driveState.connectedEmail == null) {
+                            error = null
+                            MulicDriveAppDataClient.prepareFreshSignInIntent(context) { intent ->
+                                driveSignInLauncher.launch(intent)
+                            }
+                        } else {
+                            nextPage()
+                        }
                     }
 
                     OnboardingPage.MIGRATION -> {
@@ -290,6 +368,10 @@ internal fun OnboardingScreen(
                 when (page) {
                     OnboardingPage.WELCOME -> {
                         null
+                    }
+
+                    OnboardingPage.DRIVE_SYNC -> {
+                        if (driveState.connectedEmail == null) ({ nextPage() }) else null
                     }
 
                     OnboardingPage.MIGRATION -> {
@@ -389,6 +471,7 @@ private fun OnboardingPage.title(): String =
     stringResource(
         when (this) {
             OnboardingPage.WELCOME -> Res.string.side_menu_welcome
+            OnboardingPage.DRIVE_SYNC -> Res.string.mulic_onboarding_drive_title
             OnboardingPage.MIGRATION -> Res.string.onboarding_migration_title
             OnboardingPage.MIGRATION_COMPLETE -> Res.string.onboarding_migration_complete_title
             OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_title
@@ -404,6 +487,7 @@ private fun OnboardingPage.description(): String =
     stringResource(
         when (this) {
             OnboardingPage.WELCOME -> Res.string.onboarding_welcome_description
+            OnboardingPage.DRIVE_SYNC -> Res.string.mulic_onboarding_drive_desc
             OnboardingPage.MIGRATION -> Res.string.onboarding_migration_description
             OnboardingPage.MIGRATION_COMPLETE -> Res.string.onboarding_migration_complete_description
             OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_description

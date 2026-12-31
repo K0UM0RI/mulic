@@ -251,35 +251,31 @@ object DesktopUpdateManager {
     private fun installationRoot(): DesktopInstallation? =
         runCatching {
             if (!OsUtil.isWindows) return null
-            if (!Advapi32Util.registryKeyExists(WinReg.HKEY_CURRENT_USER, REGISTRY_PATH)) return null
-            val root =
-                Path.of(
-                    Advapi32Util.registryGetStringValue(
-                        WinReg.HKEY_CURRENT_USER,
-                        REGISTRY_PATH,
-                        "InstallLocation",
-                    ),
-                )
-            val registeredVersion =
-                Advapi32Util.registryGetStringValue(
-                    WinReg.HKEY_CURRENT_USER,
-                    REGISTRY_PATH,
-                    "Version",
-                )
-            check(Files.isRegularFile(root.resolve("Mulic.exe"))) { "Mulic installation is incomplete" }
-            check(
-                isRunningRegisteredDesktop(
-                    root,
-                    ProcessHandle
-                        .current()
-                        .info()
-                        .command()
-                        .orElse(null),
-                ),
-            ) {
-                "The running application is not the registered installation"
-            }
-            DesktopInstallation(root, registeredVersion)
+            val currentCommand =
+                ProcessHandle
+                    .current()
+                    .info()
+                    .command()
+                    .orElse(null)
+            val candidates =
+                listOf(WinReg.HKEY_CURRENT_USER, WinReg.HKEY_LOCAL_MACHINE).mapNotNull { hive ->
+                    if (!Advapi32Util.registryKeyExists(hive, REGISTRY_PATH)) return@mapNotNull null
+                    val installLocation =
+                        runCatching {
+                            Advapi32Util.registryGetStringValue(hive, REGISTRY_PATH, "InstallLocation")
+                        }.getOrNull() ?: return@mapNotNull null
+                    val registeredVersion =
+                        runCatching {
+                            Advapi32Util.registryGetStringValue(hive, REGISTRY_PATH, "Version")
+                        }.getOrNull() ?: return@mapNotNull null
+                    val root = Path.of(installLocation)
+                    if (Files.isRegularFile(root.resolve("Mulic.exe")) && isRunningRegisteredDesktop(root, currentCommand)) {
+                        DesktopInstallation(root, registeredVersion)
+                    } else {
+                        null
+                    }
+                }
+            candidates.firstOrNull()
         }.getOrNull()
 }
 

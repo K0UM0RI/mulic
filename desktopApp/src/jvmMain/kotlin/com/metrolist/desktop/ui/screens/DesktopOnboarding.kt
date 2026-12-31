@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.mulic.MulicDesktopDriveSyncManager
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_connect
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_connected_desc
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_desc
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_skip
+import com.metrolist.shared.generated.resources.mulic_onboarding_drive_title
+import com.metrolist.shared.mulic.MulicFeatures
+import org.koin.mp.KoinPlatform
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.appLanguageChoices
 import com.metrolist.desktop.utils.pickDesktopFile
@@ -112,6 +122,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
         remember {
             buildList {
                 add(OnboardingPage.WELCOME)
+                if (MulicFeatures.DRIVE_APPDATA_STATS_SYNC) add(OnboardingPage.DRIVE_SYNC)
                 if (isCrashReportingAvailable()) add(OnboardingPage.CRASH_REPORTS)
                 add(OnboardingPage.LANGUAGE_LYRICS)
                 add(OnboardingPage.PLAYBACK)
@@ -124,6 +135,8 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     var isWorking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val driveState by MulicDesktopDriveSyncManager.state.collectAsState()
+    val working = isWorking || driveState.isConnecting || driveState.isSyncing
 
     val restorePickerTitle = stringResource(Res.string.onboarding_backup_picker_title)
 
@@ -177,6 +190,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             title =
                 when (page) {
                     OnboardingPage.WELCOME -> stringResource(Res.string.side_menu_welcome)
+                    OnboardingPage.DRIVE_SYNC -> stringResource(Res.string.mulic_onboarding_drive_title)
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.onboarding_crash_reports_title)
                     OnboardingPage.LANGUAGE_LYRICS -> stringResource(Res.string.settings_localization)
                     OnboardingPage.PLAYBACK -> stringResource(Res.string.settings_playback)
@@ -187,6 +201,14 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 when (page) {
                     OnboardingPage.WELCOME -> {
                         stringResource(Res.string.onboarding_welcome_privacy_description)
+                    }
+
+                    OnboardingPage.DRIVE_SYNC -> {
+                        if (driveState.connectedEmail != null) {
+                            stringResource(Res.string.mulic_onboarding_drive_connected_desc, driveState.connectedEmail.orEmpty())
+                        } else {
+                            stringResource(Res.string.mulic_onboarding_drive_desc)
+                        }
                     }
 
                     OnboardingPage.CRASH_REPORTS -> {
@@ -208,6 +230,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             icon =
                 when (page) {
                     OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
+                    OnboardingPage.DRIVE_SYNC -> MetrolistIcons.Outlined.CloudUpload
                     OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
                     OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
                     OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
@@ -218,26 +241,65 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             primaryLabel =
                 when (page) {
                     OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_begin_setup)
+                    OnboardingPage.DRIVE_SYNC ->
+                        if (driveState.connectedEmail == null) {
+                            stringResource(Res.string.mulic_onboarding_drive_connect)
+                        } else {
+                            stringResource(Res.string.continue_action)
+                        }
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.yes)
                     OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> stringResource(Res.string.continue_action)
                     OnboardingPage.FINISH -> stringResource(Res.string.finish)
                 },
-            secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) stringResource(Res.string.no) else null,
-            isWorking = isWorking,
+            secondaryLabel =
+                when (page) {
+                    OnboardingPage.DRIVE_SYNC ->
+                        if (driveState.connectedEmail == null) stringResource(Res.string.mulic_onboarding_drive_skip) else null
+                    OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.no)
+                    else -> null
+                },
+            isWorking = working,
             error = error.takeIf { index == pageIndex },
             backLabel = stringResource(Res.string.back),
             onPrimary = {
-                if (page == OnboardingPage.CRASH_REPORTS) sendCrashReports = true
-                nextPage()
-            },
-            onSecondary =
-                if (page == OnboardingPage.CRASH_REPORTS) {
-                    {
-                        sendCrashReports = false
+                when (page) {
+                    OnboardingPage.DRIVE_SYNC -> {
+                        if (driveState.connectedEmail == null) {
+                            error = null
+                            scope.launch {
+                                val db = KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>()
+                                if (db == null) {
+                                    error = "Database unavailable"
+                                    return@launch
+                                }
+                                MulicDesktopDriveSyncManager.connectAndSync(db).onFailure { err ->
+                                    error = err.message
+                                }
+                            }
+                        } else {
+                            nextPage()
+                        }
+                    }
+
+                    OnboardingPage.CRASH_REPORTS -> {
+                        sendCrashReports = true
                         nextPage()
                     }
-                } else {
-                    null
+
+                    else -> nextPage()
+                }
+            },
+            onSecondary =
+                when (page) {
+                    OnboardingPage.DRIVE_SYNC ->
+                        if (driveState.connectedEmail == null) ({ nextPage() }) else null
+                    OnboardingPage.CRASH_REPORTS -> {
+                        {
+                            sendCrashReports = false
+                            nextPage()
+                        }
+                    }
+                    else -> null
                 },
             onBack =
                 if (index > 0) {
@@ -277,7 +339,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 enabled = !isWorking,
             )
         }
-        if (isWorking) {
+        if (working) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                 horizontalArrangement = Arrangement.Center,

@@ -1,5 +1,5 @@
 ; Mulic Desktop Windows Installer (Inno Setup 6)
-; Per-user installation (%LOCALAPPDATA%\Programs\Mulic) — no admin/UAC prompt required.
+; Prompts for install mode: All Users (Program Files, UAC) or Current User (%LOCALAPPDATA%\Programs\Mulic).
 ; Silent in-app updates invoke:
 ;   Mulic-Setup-Windows.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /SP- /relaunch=1
 
@@ -28,7 +28,9 @@ AppUpdatesURL=https://github.com/K0UM0RI/mulic/releases
 DefaultDirName={autopf}\Mulic
 DefaultGroupName=Mulic
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog commandline
+UsePreviousPrivileges=yes
 OutputDir={#MyOutputDir}
 OutputBaseFilename=Mulic-Setup-Windows
 SetupIconFile={#MyIconFile}
@@ -56,12 +58,12 @@ Name: "{autoprograms}\Mulic"; Filename: "{app}\Mulic.exe"
 Name: "{autodesktop}\Mulic"; Filename: "{app}\Mulic.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Mulic\Desktop"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Mulic\Desktop"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"
+Root: HKA; Subkey: "Software\Mulic\Desktop"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Mulic\Desktop"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"
 
 [Run]
-Filename: "{app}\Mulic.exe"; Description: "{cm:LaunchProgram,Mulic}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Mulic.exe"; Flags: nowait skipifnotsilent; Check: ShouldRelaunchAfterSilentUpdate
+Filename: "{app}\Mulic.exe"; Description: "{cm:LaunchProgram,Mulic}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\Mulic.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: ShouldRelaunchAfterSilentUpdate
 
 [Code]
 function ShouldRelaunchAfterSilentUpdate: Boolean;

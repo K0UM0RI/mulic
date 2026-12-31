@@ -302,6 +302,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.mulic.MulicOfflineModeDialog
+import com.metrolist.shared.mulic.filterMulicReleaseNotes
 import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.musiclink.parseExternalMusicLink
@@ -2421,8 +2422,7 @@ private fun AppTitleWithUpdateWarning(
 
 private fun GitHubRelease.changelogSnippet(): String {
     val lines =
-        body
-            .orEmpty()
+        filterMulicReleaseNotes(body.orEmpty(), isDesktop = false)
             .lineSequence()
             .map(String::trim)
             .filter(String::isNotEmpty)

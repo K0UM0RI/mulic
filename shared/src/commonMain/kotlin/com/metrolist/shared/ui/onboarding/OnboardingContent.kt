@@ -102,6 +102,7 @@ import org.jetbrains.compose.resources.stringResource
 
 enum class OnboardingPage {
     WELCOME,
+    DRIVE_SYNC,
     MIGRATION,
     MIGRATION_COMPLETE,
     CRASH_REPORTS,

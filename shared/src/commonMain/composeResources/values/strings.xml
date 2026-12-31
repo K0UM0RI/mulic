@@ -6526,4 +6526,9 @@
     <string name="mulic_lyrics_already_cached">Lyrics already downloaded</string>
     <string name="mulic_lyrics_download_failed">No lyrics found to download</string>
     <string name="mulic_lyrics_offline_blocked">Turn off Offline mode to download lyrics</string>
+    <string name="mulic_onboarding_drive_title">Sign in to Google Drive first</string>
+    <string name="mulic_onboarding_drive_desc">Connect Google Drive before setting up Mulic to restore your settings, display profiles, and listening stats, and prefill your email for YouTube Music sign-in.</string>
+    <string name="mulic_onboarding_drive_connected_desc">Connected as %1$s. Your Mulic settings, display profiles, and listening stats are ready to sync.</string>
+    <string name="mulic_onboarding_drive_connect">Connect Google Drive</string>
+    <string name="mulic_onboarding_drive_skip">Skip for now</string>
 </resources>
