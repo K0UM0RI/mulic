@@ -83,6 +83,45 @@ When Mulic intentionally removes an upstream UI feature instead of exposing a se
 - **Home mood/activity filter bar (`MulicFeatures.REMOVE_HOME_GENRE_CHIPS`):** The top `Energize` / `Commute` / `Relax` / `Feel good` chip bar on Home and its `hideHomeGenreChips` Settings toggle are removed on Android and Desktop because Mulic's Home sub-tabs replace top-level Home filtering and active mood chips hid the sub-tabs across sessions. `HomeViewModel` auto-clears any persisted `selectedChip` while keeping `uiState.chips` available internally for continuation feeds.
 - **Support prompt (`SupportPrompt()`):** Omitted from Android `MetrolistApp.kt` and desktop `Main.kt`.
 
+## Mulic-specific changes and feature inventory
+
+This section tracks every feature, default override, and platform integration unique to Mulic so contributors know where each piece lives and how it hooks into upstream Metrolist.
+
+### 1. Home & Library UX (`shared`, `androidApp`, `desktopApp`)
+
+- **Home sub-tabs & Customize Home** (`shared/.../mulic/MulicHomeTabs.kt`, `HomeContent.kt`): Splits Home into **Speed Dial** (default), **Discover**, and **Artists & Similar** tabs (`useHomeTabs`, default ON in Mulic) with a trailing Customize Home button (`hiddenHomeTabs` CSV + per-shelf visibility). Pauses continuation fetches while on Speed Dial for fast startup and auto-fetches continuations when switching to an empty Discover or Artists & Similar tab.
+- **Spotify-style playlist folders** (`shared/.../mulic/MulicPlaylistFolders.kt`, `LibraryContent.kt`, `PlaylistMenu.kt`, `ItemContextMenu.kt`): Nested playlist folders stored in `playlistFoldersJson` with a compact `CreateNewFolder` icon beside `[List | Grid]` in the Library header, folder breadcrumb bar inside subfolders, Play/Shuffle folder (recursive deduplicated songs), Rename/Move/Delete folder, and inline **New folder (`Create & move`)** inside the Move to Folder dialog.
+- **Trimmed default library & playlists-first filters** (`Settings.kt`, `LibraryContent.kt`): `playlistsFirstLibraryFilters` defaults ON; auto-playlists `Downloaded`, `Cached`, and `Uploaded` default OFF in Mulic (leaving `Liked` and `My top 100` visible by default; all toggleable in Settings).
+- **Compact player transport controls** (`Settings.kt`, `PlayerScreen.kt`, `PlayerLayout.kt`, `desktopApp/.../Player.kt`): `compactPlayerControls` defaults ON while leaving the stock Material 3 `Slider` untouched.
+- **Top-bar Offline Mode button & picker dialog** (`shared/.../mulic/MulicOfflineModeDialog.kt`, `MetrolistApp.kt`, `desktopApp/.../TopBar.kt`, `ComposeTrayManager.kt`): `showTopBarOfflineToggle` opens a quick Off / Wi-Fi only / Offline picker on Android and toggles Offline Mode on Desktop and in the system tray.
+- **Sleep timer presets & fade-out** (`SleepTimerDefaults.kt`, `SleepTimerDialog.kt`): `sleepTimerPresets` adds 1-tap duration chips and defaults `fadeOut = true`.
+- **Material 3 squiggly shape toggle** (`shared/.../mulic/MulicShapes.kt`, `MulicIndicators.kt`): `squigglyShapes` setting with `.orPlain()` helper for MaterialShapes and indicators.
+- **Organized settings subpages** (`SettingsRegistrySchema.kt`, `SettingsOrganization.kt`): `groupedSettingsSubpages` organizes Appearance, Player, Content, and Lyrics into focused subpages.
+- **Halved default cache sizes** (`Settings.kt`): Default song cache (`512 MB`), image cache (`256 MB`), and animated artwork cache (`256 MB`) are half of upstream defaults.
+- **Update Available banner** (`AccountMenu.kt`, `MetrolistApp.kt`, `desktopApp/.../AccountMenu.kt`): Opens the Updates details page on both Android and Desktop.
+
+### 2. True Offline Shuffle & Offline Playback Integrity
+
+- **True Shuffle engine** (`shared/.../mulic/TrueShuffleEngine.kt`, `MusicQueue.kt`): Unbiased Fisher-Yates shuffle that preserves `originalEntries` for un-shuffling, keeps manually queued tracks ahead, avoids immediate repeats, and enforces strict offline filtering when offline (`MulicFeatures.TRUE_OFFLINE_SHUFFLE`).
+- **Offline playable availability & playlist fast-path** (`DirectPlaybackCache.kt`, `AudioCacheManager.kt`, `SongCacheManager.kt`, `MusicService.kt`, `PlayerConnection.kt`, `PlayerState.kt`, `YouTubeRepository.kt`, `PlaylistViewModel.kt`, `PlaylistAlbumState.kt`): Unifies `offlinePlayableSongIds(...)` across persisted `cached_audio` and complete `DirectPlaybackCache` session captures; playback actions allow partial offline playlists (`allowPartialWhenOffline = true`) while exports/downloads/edits stay strict (`false`).
+- **Per-song and per-playlist lyrics download** (`shared/.../mulic/MulicLyricsDownloader.kt`, `MulicAndroidLyricsActions.kt`, `MulicDesktopLyricsActions.kt`): Downloads lyrics on demand for individual songs or whole playlists instead of a global bulk sweep.
+
+### 3. Offline YouTube History & Google Drive `appDataFolder` Sync
+
+- **Offline YouTube history replay** (`MulicOfflineHistoryBridge.kt`, `MulicPendingReplayClaims.kt`, `MulicOfflineHistorySyncWorker.kt`, `MulicDesktopOfflineHistorySync.kt`): Queues offline listens in Room and replays YouTube watch-history pings (throttled `2s`, connected-only) when back online (`MulicFeatures.OFFLINE_YOUTUBE_HISTORY_SYNC`).
+- **Google Drive hidden `appDataFolder` sync & backup** (`MulicDriveRestClient.kt`, `MulicStatsSyncModels.kt`, `MulicSettingsSyncModels.kt`, `MulicStatsDatabaseBridge.kt`, `MulicDriveAppDataClient.kt`, `MulicDriveStatsSyncManager.kt`, `MulicDriveStatsSyncWorker.kt`, `MulicDriveSyncPrefs.kt`, `MulicDesktopDriveAuth.kt`, `MulicDesktopDrivePrefs.kt`, `MulicDesktopDriveSyncManager.kt`, `MulicCloudSyncSection.kt`, `MulicDesktopCloudSyncSection.kt`): Cross-device sync of listening history, portable settings, display profiles (with platform font availability fallback), and optional automatic Drive backup mirroring (`MulicFeatures.DRIVE_APPDATA_STATS_SYNC`). Android uses `play-services-auth`; Windows Desktop uses loopback OAuth 2.0 + PKCE with DPAPI-encrypted refresh tokens.
+- **First-run Drive sign-in prompt** (`OnboardingContent.kt`, `EditorialOnboarding.kt`, `DesktopOnboarding.kt`, `LoginScreen.kt`, `LoginDialog.kt`): Prompts new users to connect Google Drive during onboarding and prefills the Drive email into YouTube Music login.
+
+### 4. Android Widgets
+
+- **Mulic custom widgets** (`androidApp/.../mulic/widget/{MulicWidgets,MulicCoverWidget,MulicDotWidget,MulicMiniWidget,DotMatrix,MulicWidgetArtwork,MulicWidgetReceiver}.kt`): Cover, Dot-Matrix, and Mini widgets plus reworked 4×1 compact-wide controls (`extendedWideWidgetControls`) and `InstalledWidgetCache` IPC short-circuiting.
+
+### 5. Branding, Icons, Packaging & Release Automation
+
+- **Fork identity & branding** (`MulicConfig.kt`, `MulicAboutScreen.kt`, `assets/logo/`, `androidApp/src/main/res/`): Android `applicationId = "com.koumori.mulic"`, Windows `appId = "com.koumori.mulic.desktop"`, 5-bar Mulic logo across default launcher icon, all 34 alternate launcher icons, Material You monochrome icons, Android TV banner (`tv_banner.png`), onboarding, notifications, widgets, and desktop tray/installer icons.
+- **Windows desktop packaging & startup** (`scripts/mulic-installer.iss`, `MulicDesktopStartupManager.kt`, `DesktopUpdateManager.kt`): Per-user or all-users Inno Setup installer (`Mulic-Setup-Windows.exe`), Windows `HKCU\...\Run` launch-at-startup (`--minimized`) manager, and fork updater URLs with per-platform release notes (`MulicReleaseNotes.kt`, `scripts/mulic_release_notes.py`).
+- **CI release & sync tooling** (`.github/workflows/mulic-release.yml`, `scripts/mulic_pipeline.ps1`, `scripts/mulic_upstream_sync.ps1`, `scripts/mulic_common.ps1`, `docs/`): Single-workflow signed Android APK + Windows Installer + smoke-test + GitHub Pages release pipeline.
+
 ## Cross-device sync, display profiles, and UI invariants
 
 Mulic syncs settings, listening stats, and display profiles between Android and Windows desktop via Google Drive `appDataFolder`. New settings and UI tweaks must respect these invariants.
