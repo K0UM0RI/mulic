@@ -192,6 +192,8 @@ private fun hatPath() =
 private fun DrawScope.drawHat(hat: Path) {
     withTransform({
         scale(size.width / LOGO_UNITS, size.height / LOGO_UNITS, Offset.Zero)
+        // Rests the hat on the two bars on the right.
+        translate(143f, 113f)
         rotate(-8f, Offset(560f, 170f))
     }) {
         val outline = Stroke(width = 28f)

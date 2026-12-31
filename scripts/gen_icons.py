@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """
-Generate installer icon files (logo.png, logo.ico, logo.icns) from the
-raw white-on-transparent logo, composited onto a coloured circle background
-that matches the app's default dynamic icon (DefaultThemeColor = #000000).
+Generate installer icon files (logo.png, logo.ico, logo.icns) from the Mulic logo.
 
 Usage:
   python3 scripts/gen_icons.py
 
-Inputs  (from desktopApp/src/desktopMain/resources/):
-  logo.svg  — rendered via cairosvg when available (best quality)
-  logo.png  — fallback; must be the raw white-on-transparent version from git
+Inputs  (from assets/logo/):
+  icon.png        — the logo with its name
+  icon-small.png  — the logo alone, for sizes too small to read the name
 
-Outputs (written to the same resources directory):
-  logo.png  — 512×512 coloured circle + white M  (Linux .deb / .rpm / AppImage)
+Outputs (written to desktopApp/src/desktopMain/resources/):
+  logo.png  — 512×512 icon                         (Linux .deb / .rpm / AppImage)
   logo.ico  — multi-size ICO                      (Windows .msi)
   logo.icns — macOS icon bundle via iconutil       (macOS .dmg, macOS only)
 """
@@ -23,58 +21,25 @@ import platform
 import subprocess
 import tempfile
 from pathlib import Path
-from io import BytesIO
 
 REPO_ROOT = Path(__file__).parent.parent
 RESOURCES = REPO_ROOT / "desktopApp" / "src" / "desktopMain" / "resources"
 
-ICON_COLOR = (0x00, 0x00, 0x00, 255)
+LOGO_SOURCES = REPO_ROOT / "assets" / "logo"
+
+# Below this size the name under the logo is unreadable.
+MIN_NAMED_SIZE = 64
 
 ICO_SIZES = [16, 32, 48, 64, 128, 256]
 
-# Cache the source logo before generated icons overwrite it.
-_original_png_bytes: bytes = (RESOURCES / "logo.png").read_bytes()
-
-
-def render_svg_to_rgba(size: int) -> "Image.Image":
-    """Render logo.svg to a transparent RGBA image at the given size."""
-    from PIL import Image
-
-    svg_path = RESOURCES / "logo.svg"
-
-    try:
-        import cairosvg  # type: ignore
-        png_bytes = cairosvg.svg2png(
-            url=str(svg_path),
-            output_width=size,
-            output_height=size,
-        )
-        return Image.open(BytesIO(png_bytes)).convert("RGBA")
-    except Exception:
-        pass
-
-    img = Image.open(BytesIO(_original_png_bytes)).convert("RGBA")
-    if img.size != (size, size):
-        img = img.resize((size, size), Image.LANCZOS)
-    return img
-
 
 def make_icon(canvas: int) -> "Image.Image":
-    """Coloured circle + white logo at 55 % scale, on a transparent canvas."""
-    from PIL import Image, ImageDraw
+    """The logo at the given size, without its name when that would be unreadable."""
+    from PIL import Image
 
-    bg = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(bg)
-    draw.ellipse([0, 0, canvas - 1, canvas - 1], fill=ICON_COLOR)
-
-    logo_px = int(canvas * 0.55)
-    logo = render_svg_to_rgba(logo_px)
-
-    ox = (canvas - logo_px) // 2
-    oy = (canvas - logo_px) // 2
-    bg.paste(logo, (ox, oy), logo)
-    return bg
-
+    source = "icon.png" if canvas >= MIN_NAMED_SIZE else "icon-small.png"
+    with Image.open(LOGO_SOURCES / source) as image:
+        return image.convert("RGBA").resize((canvas, canvas), Image.LANCZOS)
 
 
 def write_linux_png():
@@ -85,12 +50,13 @@ def write_linux_png():
 
 
 def write_windows_ico():
-    base = make_icon(256)
+    *smaller, base = (make_icon(size) for size in ICO_SIZES)
     out = RESOURCES / "logo.ico"
     base.save(
         str(out),
         format="ICO",
         sizes=[(s, s) for s in ICO_SIZES],
+        append_images=smaller,
     )
     print(f"  logo.ico  -> {out}")
 

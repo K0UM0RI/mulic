@@ -59,12 +59,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.mulic_about_privacy_policy
 import com.metrolist.shared.generated.resources.mulic_about_terms
 import com.metrolist.shared.generated.resources.mulic_about_upstream_contributors
 import com.metrolist.shared.generated.resources.mulic_about_website
+import com.metrolist.shared.generated.resources.mulic_wordmark
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.play
@@ -114,6 +115,7 @@ import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.getAppArchitecture
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -359,26 +361,15 @@ private fun MulicHeaderCard(
             Surface(
                 onClick = onLogoClick,
                 shape = RoundedCornerShape(28.dp),
-                color = colorScheme.primaryContainer,
-                modifier = Modifier.size(112.dp),
+                color = WordmarkBackground,
             ) {
                 Image(
-                    painter = logo,
-                    contentDescription = stringResource(Res.string.app_name),
-                    colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
-                    modifier = Modifier.padding(12.dp),
+                    painter = painterResource(Res.drawable.mulic_wordmark),
+                    contentDescription = appName.ifBlank { stringResource(Res.string.app_name) },
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 22.dp).width(200.dp),
+                    contentScale = ContentScale.FillWidth,
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = appName.ifBlank { stringResource(Res.string.app_name) },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
 
             Spacer(Modifier.height(12.dp))
 
@@ -824,3 +815,6 @@ private fun MulicLegalChip(
         )
     }
 }
+
+/** The backdrop the logo colors are made for, in light and dark themes alike. */
+private val WordmarkBackground = Color(0xFF0D0710)

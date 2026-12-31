@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>Mulic</h1>
+  <h1><img src="assets/logo/wordmark.svg" width="420" alt="Mulic" /></h1>
   <p><strong>A fast, customizable YouTube Music client for Android and Windows, forked from <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a>.</strong></p>
   <p>
     <a href="https://github.com/K0UM0RI/mulic/releases/latest"><img src="https://img.shields.io/github/v/release/K0UM0RI/mulic?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
