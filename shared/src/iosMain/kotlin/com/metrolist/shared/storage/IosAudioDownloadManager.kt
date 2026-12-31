@@ -360,6 +360,7 @@ class IosAudioDownloadManager(
                     removeStoredAudio(entry)
                 }
             }
+        val snapshotRevision = DownloadedAlbums.revision()
         val pending =
             queueMutex.withLock {
                 readQueue()
@@ -371,7 +372,7 @@ class IosAudioDownloadManager(
             }
         withContext(Dispatchers.IO) {
             val remaining = pending + database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD).first()
-            DownloadedAlbums.reconcileRemoved(database, setOf(songId), remaining)
+            DownloadedAlbums.reconcileRemoved(database, setOf(songId), remaining, snapshotRevision)
         }
         return removed
     }
