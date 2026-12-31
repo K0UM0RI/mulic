@@ -1,12 +1,12 @@
 # Contributing to Mulic
 
-Mulic is an Android-focused fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist) licensed under GPL-3.0. Contributions, bug fixes, and pull requests are welcome.
+Mulic is an Android and Windows desktop fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist) licensed under GPL-3.0. Contributions, bug fixes, and pull requests are welcome. See [docs/mulic-development.md](docs/mulic-development.md) for the full architecture and conflict-free contribution guide.
 
 ## Getting Started
 
 - **Target branch:** Open pull requests against `mulic` (the default branch).
-- **Platform scope:** Mulic ships Android (`androidApp` + `shared`). Desktop (`desktopApp`) and iOS (`iosApp`) targets are preserved from upstream for clean merges and do not need changes for Mulic-only features.
-- **Keep upstream diffs minimal:** Put new Mulic code under `com.metrolist.shared.mulic` or `com.metrolist.android.mulic` with minimal hooks in upstream files so future `upstream/main` merges stay clean. Never delete upstream files just to hide features — gate them via `MulicFeatures` in `MulicConfig.kt`.
+- **Platform scope:** Mulic ships Android (`androidApp` + `shared`) and Windows desktop (`desktopApp` + `shared`). iOS (`iosApp`) is preserved from upstream for clean merges.
+- **Keep upstream diffs minimal:** Put new Mulic code under `com.metrolist.shared.mulic`, `com.metrolist.android.mulic`, or `com.metrolist.desktop.mulic` with minimal hooks in upstream files so future `upstream/main` merges stay clean. Never hardcode overrides in upstream files — add a setting in `Settings.kt` defaulted via `MulicFeatures` in `MulicConfig.kt`.
 
 ## Strings & Localization
 
