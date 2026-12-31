@@ -76,6 +76,13 @@ if (MulicFeatures.SPOTIFY_LAYOUT) {
 
 This rule gives users a way back to stock Metrolist behavior, keeps upstream code paths compiling, and lets opt-in features move upstream later without a rewrite.
 
+### Intentionally removed upstream features
+
+When Mulic intentionally removes an upstream UI feature instead of exposing a setting for it, gate the removal behind a dedicated `MulicFeatures` flag (keeping upstream files intact for clean merges) and record it here:
+
+- **Home mood/activity filter bar (`MulicFeatures.REMOVE_HOME_GENRE_CHIPS`):** The top `Energize` / `Commute` / `Relax` / `Feel good` chip bar on Home and its `hideHomeGenreChips` Settings toggle are removed on Android and Desktop because Mulic's Home sub-tabs replace top-level Home filtering and active mood chips hid the sub-tabs across sessions. `HomeViewModel` auto-clears any persisted `selectedChip` while keeping `uiState.chips` available internally for continuation feeds.
+- **Support prompt (`SupportPrompt()`):** Omitted from Android `MetrolistApp.kt` and desktop `Main.kt`.
+
 ## Cross-device sync, display profiles, and UI invariants
 
 Mulic syncs settings, listening stats, and display profiles between Android and Windows desktop via Google Drive `appDataFolder`. New settings and UI tweaks must respect these invariants.

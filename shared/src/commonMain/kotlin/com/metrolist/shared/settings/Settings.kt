@@ -454,7 +454,7 @@ class Settings(
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey, false)
     var hidePodcasts by preference(false)
     var hidePlaylistRecommendations by preference(HidePlaylistRecommendationsKey, false)
-    var hideHomeGenreChips by preference(HideHomeGenreChipsKey, false)
+    var hideHomeGenreChips by preference(HideHomeGenreChipsKey, MulicFeatures.REMOVE_HOME_GENRE_CHIPS)
     var useHomeTabs by preference(UseHomeTabsKey, MulicFeatures.TRUE_OFFLINE_SHUFFLE)
     var hiddenHomeTabs by preference(HiddenHomeTabsKey, "")
     var playlistFoldersJson by preference(PlaylistFoldersJsonKey, "")

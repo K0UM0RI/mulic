@@ -121,7 +121,7 @@ fun MulicHomeTabBar(
                 Modifier
                     .widthIn(max = ContentMaxWidth)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

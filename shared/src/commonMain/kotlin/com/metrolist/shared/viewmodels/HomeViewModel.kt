@@ -45,6 +45,7 @@ import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.withoutRegionalCharts
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.playback.spreadShuffled
 import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.BlockedContent
@@ -370,7 +371,8 @@ class HomeViewModel(
             val cacheStart = TimeSource.Monotonic.markNow()
             val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
             if (restoredState != null && restoreGeneration == contentLoadGeneration &&
-                restoredState.sessionKey == GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
+                restoredState.sessionKey == GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey() &&
+                !(MulicFeatures.REMOVE_HOME_GENRE_CHIPS && restoredState.selectedChip != null)
             ) {
                 val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                 speedDialRecommendationItems =
@@ -577,7 +579,10 @@ class HomeViewModel(
                     previousBlocks = blocks
                     val currentState = _uiState.value
                     val selectedChip = currentState.selectedChip
-                    val visibleSelectedChip = selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+                    val visibleSelectedChip =
+                        selectedChip?.takeUnless {
+                            MulicFeatures.REMOVE_HOME_GENRE_CHIPS || (Settings.shared.hidePodcasts && it.isPodcastChip)
+                        }
                     if (selectedChip != visibleSelectedChip) {
                         contentLoadGeneration++
                         cancelPagination()
@@ -639,7 +644,10 @@ class HomeViewModel(
                             _uiState.value = HomeUiState(isLoading = true)
                         }
                         previousSession = session
-                        val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+                        val selectedChip =
+                            _uiState.value.selectedChip?.takeUnless {
+                                MulicFeatures.REMOVE_HOME_GENRE_CHIPS || (Settings.shared.hidePodcasts && it.isPodcastChip)
+                            }
                         loadHomeData(
                             params = selectedChip?.params,
                             browseId = selectedChip?.browseId ?: "FEmusic_home",
@@ -655,7 +663,10 @@ class HomeViewModel(
                     .drop(1)
                     .collect { connected ->
                         if (connected) {
-                            val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+                            val selectedChip =
+                                _uiState.value.selectedChip?.takeUnless {
+                                    MulicFeatures.REMOVE_HOME_GENRE_CHIPS || (Settings.shared.hidePodcasts && it.isPodcastChip)
+                                }
                             loadHomeData(
                                 params = selectedChip?.params,
                                 browseId = selectedChip?.browseId ?: "FEmusic_home",
@@ -1840,6 +1851,12 @@ class HomeViewModel(
     }
 
     fun toggleChip(chip: Chip?) {
+        if (MulicFeatures.REMOVE_HOME_GENRE_CHIPS) {
+            if (_uiState.value.selectedChip != null) {
+                restoreAllContent()
+            }
+            return
+        }
         if (chip?.isPodcastChip == true && Settings.shared.hidePodcasts) return
         val currentState = _uiState.value
         val currentChip = currentState.selectedChip

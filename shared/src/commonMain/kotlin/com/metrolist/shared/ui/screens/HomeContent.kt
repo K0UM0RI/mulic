@@ -93,6 +93,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.mulic_home_tab_empty
 import com.metrolist.shared.generated.resources.refreshing
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.mulic.MulicHomeCustomizeDialog
 import com.metrolist.shared.mulic.MulicHomeTab
 import com.metrolist.shared.mulic.MulicHomeTabBar
@@ -248,7 +249,7 @@ fun HomeContent(
     var selectedHomeTab by rememberSaveable { mutableStateOf(MulicHomeTab.SPEED_DIAL) }
     val activeHomeTab = if (selectedHomeTab in visibleTabs) selectedHomeTab else visibleTabs.first()
     var showCustomizeHome by remember { mutableStateOf(false) }
-    val chipSelected = uiState.selectedChip != null
+    val chipSelected = !MulicFeatures.REMOVE_HOME_GENRE_CHIPS && uiState.selectedChip != null
     val tabsActive = useHomeTabs && !chipSelected
     // Keep Speed Dial lightweight by skipping continuation fetches until the user switches tabs.
     val effectiveOnLoadMore = if (tabsActive && activeHomeTab == MulicHomeTab.SPEED_DIAL) null else onLoadMore

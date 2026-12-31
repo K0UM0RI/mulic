@@ -22,6 +22,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.OfflineMode
@@ -269,13 +270,15 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
             ) {
                 settings.hidePlaylistRecommendations = it
             }
-            switch(
-                id = "hideHomeGenreChips",
-                title = stringResource(Res.string.hide_home_genre_chips),
-                description = stringResource(Res.string.hide_home_genre_chips_desc),
-                checked = settings.hideHomeGenreChips,
-            ) {
-                settings.hideHomeGenreChips = it
+            if (!MulicFeatures.REMOVE_HOME_GENRE_CHIPS) {
+                switch(
+                    id = "hideHomeGenreChips",
+                    title = stringResource(Res.string.hide_home_genre_chips),
+                    description = stringResource(Res.string.hide_home_genre_chips_desc),
+                    checked = settings.hideHomeGenreChips,
+                ) {
+                    settings.hideHomeGenreChips = it
+                }
             }
             switch(
                 id = "useHomeTabs",

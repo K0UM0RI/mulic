@@ -46,4 +46,7 @@ object MulicFeatures {
 
     /** Phase 5: Sync custom listening stats to Google Drive's hidden appDataFolder. */
     const val DRIVE_APPDATA_STATS_SYNC = true
+
+    /** Intentionally removed in Mulic: Home top mood/activity filter chips (Energize, Commute, Relax, ...). */
+    const val REMOVE_HOME_GENRE_CHIPS = true
 }

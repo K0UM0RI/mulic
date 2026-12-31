@@ -84,6 +84,7 @@ import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
+import com.metrolist.shared.mulic.MulicFeatures
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
@@ -392,7 +393,7 @@ fun HomeScreen(
                     }
 
                     else -> {
-                        if (!Settings.shared.hideHomeGenreChips || selectedChip != null) {
+                        if (!MulicFeatures.REMOVE_HOME_GENRE_CHIPS && (!Settings.shared.hideHomeGenreChips || selectedChip != null)) {
                             item {
                                 ChipShelf(
                                     options = uiState.chips,
