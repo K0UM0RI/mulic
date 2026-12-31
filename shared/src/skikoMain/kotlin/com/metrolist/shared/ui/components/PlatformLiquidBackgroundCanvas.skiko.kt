@@ -87,7 +87,8 @@ private class ArtImageSlot : AutoCloseable {
                             draw(size = Size(size.toFloat(), size.toFloat()))
                         }
                     }
-                    Image.makeFromBitmap(bitmap.asSkiaBitmap())
+                    // Skia copies the pixels of a mutable bitmap.
+                    Image.makeFromBitmap(bitmap.asSkiaBitmap().setImmutable())
                 }.getOrNull()
             }
         return image
@@ -156,6 +157,9 @@ private class LiquidBlurCache(
             layerPaint.colorFilter = SkiaColorFilter.makeMatrix(SkiaColorMatrix(matrix.values))
         }
 
+        // Drawing while a snapshot shares the pixels makes Skia allocate a new buffer.
+        lastImage?.close()
+        lastImage = null
         val canvas = surface.canvas
         canvas.clear(0)
 
@@ -179,7 +183,6 @@ private class LiquidBlurCache(
 
         canvas.restoreToCount(layerCount)
 
-        lastImage?.close()
         val snapshot = surface.makeImageSnapshot()
         lastImage = snapshot
         return snapshot
