@@ -278,7 +278,7 @@ object DirectPlaybackCache {
                 .asSequence()
                 .filter { (key, capture) ->
                     key.videoId == videoId &&
-                        capture.isComplete &&
+                        capture.completeFile() != null &&
                         (audioQuality == null || capture.matchesQuality(audioQuality)) &&
                         capture.matchesSession(sessionFingerprint)
                 }.lastOrNull()
@@ -321,7 +321,7 @@ object DirectPlaybackCache {
         val matched = mutableSetOf<String>()
         for ((key, capture) in captures) {
             if (key.videoId in videoIds &&
-                capture.isComplete &&
+                capture.completeFile() != null &&
                 (audioQuality == null || capture.matchesQuality(audioQuality)) &&
                 capture.matchesSession(sessionFingerprint) &&
                 capture.snapshotResource() != null
@@ -478,9 +478,14 @@ object DirectPlaybackCache {
             resource?.takeUnless { discarded }?.audioOnly()?.copy(contentLengthBytes = size)
 
         @Synchronized
-        internal fun openCompleteStream(): CapturedPlaybackStream? {
+        internal fun completeFile(): File? {
             if (discarded || !complete) return null
-            val source = file?.takeIf { it.isFile && it.length() == size } ?: return null
+            return file?.takeIf { it.isFile && it.length() == size }
+        }
+
+        @Synchronized
+        internal fun openCompleteStream(): CapturedPlaybackStream? {
+            val source = completeFile() ?: return null
             attachments++
             playbackAttachments++
             playbackEnded = false
