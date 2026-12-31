@@ -361,11 +361,12 @@ private fun MulicHeaderCard(
             Surface(
                 onClick = onLogoClick,
                 shape = RoundedCornerShape(28.dp),
-                color = WordmarkBackground,
+                color = colorScheme.primaryContainer,
             ) {
                 Image(
                     painter = painterResource(Res.drawable.mulic_wordmark),
                     contentDescription = appName.ifBlank { stringResource(Res.string.app_name) },
+                    colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 22.dp).width(200.dp),
                     contentScale = ContentScale.FillWidth,
                 )
@@ -815,6 +816,3 @@ private fun MulicLegalChip(
         )
     }
 }
-
-/** The backdrop the logo colors are made for, in light and dark themes alike. */
-private val WordmarkBackground = Color(0xFF0D0710)
