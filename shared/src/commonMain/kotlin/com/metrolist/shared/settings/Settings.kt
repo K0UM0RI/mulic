@@ -968,8 +968,8 @@ class Settings(
     var showCachedPlaylist by preference(!MulicFeatures.TRUE_OFFLINE_SHUFFLE)
 
     var songCacheEnabled by preference(true)
-    var maxSongCacheSize by preference(1024)
-    var maxImageCacheSize by preference(512)
+    var maxSongCacheSize by preference(if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) 512 else 1024)
+    var maxImageCacheSize by preference(if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) 256 else 512)
     var audioCacheLocation by preference("INTERNAL")
     var downloadLocation by preference("INTERNAL")
     var customDownloadPath by preference("")
@@ -1140,7 +1140,7 @@ class Settings(
     var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey, AnimatedCoverResolution.MEDIUM_720)
     var animatedCoverCacheJson by preference(AnimatedCoverCacheJsonKey, "{}")
     var appleMusicArtistCacheJson by preference(AppleMusicArtistCacheJsonKey, "{}")
-    var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
+    var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, if (MulicFeatures.TRUE_OFFLINE_SHUFFLE) 1024 else 2048)
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
     var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
