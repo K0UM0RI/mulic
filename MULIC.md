@@ -12,7 +12,7 @@ Mulic is a personalized Android and Windows desktop fork of [Metrolist](https://
 - **Upstream Remote:** `upstream` → `https://github.com/MetrolistGroup/Metrolist.git`
 - **Fork Remote:** `origin` → `https://github.com/K0UM0RI/mulic.git`
 - **Landing Page & Legal:** [k0um0ri.github.io/mulic](https://k0um0ri.github.io/mulic/) ([Privacy](https://k0um0ri.github.io/mulic/privacy.html) · [Terms](https://k0um0ri.github.io/mulic/terms.html))
-- **Latest Signed Release:** [v14.2.15](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.15) (`Mulic.apk`)
+- **Latest Signed Release:** [v14.2.16](https://github.com/K0UM0RI/mulic/releases/tag/v14.2.16) (`Mulic.apk`)
 - **Isolated Mulic Code:** `shared/src/commonMain/kotlin/com/metrolist/shared/mulic/` (`MulicConfig.kt`)
 - **Contributor & Fork Development Guide:** [docs/mulic-development.md](docs/mulic-development.md)
 - **In-App Updater:** points to `K0UM0RI/mulic` GitHub Releases (`Mulic.apk` on Android, `DesktopUpdateManager` on Windows)
@@ -85,8 +85,8 @@ Keep Mulic-specific logic inside `com.metrolist.shared.mulic` and guard upstream
 3. **Upload the 4 GitHub Actions Secrets:** `KEYSTORE_PATH` (base64 of `mulic-release.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`mulic`), `KEY_PASSWORD`.
 4. **Cut a release:**
    ```powershell
-   git tag v14.2.15
-   git push origin v14.2.15
+   git tag v14.2.16
+   git push origin v14.2.16
    ```
    Or trigger **Actions → Mulic Release (Android + Windows) → Run workflow** (`publish_release: false` builds and uploads the APK and Windows installer artifacts without publishing a release).
 
