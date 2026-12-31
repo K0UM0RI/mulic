@@ -298,13 +298,17 @@ data class GitHubDesktopRelease(
     // Nightly assets keep fixed names so their download links never change.
     val nightlyAsset: GitHubDesktopAsset?
         get() =
-            assets.firstOrNull { asset ->
-                asset.state == "uploaded" &&
-                    when {
-                        OsUtil.isWindows -> asset.name.endsWith("-windows.zip")
-                        OsUtil.isMac -> asset.name.endsWith("-macos-${desktopArchitecture()}.dmg", ignoreCase = true)
-                        else -> asset.name.endsWith("-linux-${desktopArchitecture()}.AppImage")
-                    }
+            if (OsUtil.isWindows) {
+                installer?.takeIf { it.state == "uploaded" }
+                    ?: assets.firstOrNull { it.state == "uploaded" && it.name.endsWith("-windows.zip") }
+            } else {
+                assets.firstOrNull { asset ->
+                    asset.state == "uploaded" &&
+                        when {
+                            OsUtil.isMac -> asset.name.endsWith("-macos-${desktopArchitecture()}.dmg", ignoreCase = true)
+                            else -> asset.name.endsWith("-linux-${desktopArchitecture()}.AppImage")
+                        }
+                }
             }
     val installer: GitHubDesktopAsset?
         get() {
