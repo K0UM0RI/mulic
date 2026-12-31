@@ -122,6 +122,7 @@ class LegacySettingsMigrationTest {
             settings.portableSettingsFromLegacy(mapOf(KeepDownloadedPlaylistsJsonKey to source, AutoDownloadPlaylistAdditionsKey to true))
         for (backup in listOf(portable, legacy)) {
             val restored = Settings(MapSettings())
+            restored.autoDownloadPlaylistAdditions = false
             restored.importBackupSettings(backup)
             assertEquals("", restored.keepDownloadedPlaylistsJson)
             restored.keepDownloadedPlaylistsJson = destination
