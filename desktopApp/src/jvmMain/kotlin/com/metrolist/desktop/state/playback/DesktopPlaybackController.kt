@@ -70,33 +70,56 @@ class DesktopPlaybackController(
     val position: StateFlow<Long> = PlayerState.player.currentPosition
     override val positionFlow: StateFlow<Long> = position
 
+    private data class SnapshotPlaybackState(
+        val isVideoModeActive: Boolean,
+        val isVideoAvailable: Boolean,
+        val isVideoResolving: Boolean,
+        val isLoading: Boolean,
+        val isReconnecting: Boolean,
+        val isShuffled: Boolean,
+        val repeatMode: RepeatMode,
+        val playbackSpeed: Float,
+        val sleepTimerState: SleepTimerState,
+    )
+
+    // One snapshotFlow, because each registers its own observer for every snapshot apply.
+    private val snapshotState =
+        snapshotFlow {
+            SnapshotPlaybackState(
+                isVideoModeActive = UiState.showVideoViewer,
+                isVideoAvailable = PlayerState.isVideoAvailable,
+                isVideoResolving = PlayerState.isVideoResolving,
+                isLoading = PlayerState.isPlaybackLoading,
+                isReconnecting = PlayerState.isReconnecting,
+                isShuffled = PlayerState.shuffleEnabled,
+                repeatMode = PlayerState.repeatMode,
+                playbackSpeed = Settings.shared.playbackSpeed,
+                sleepTimerState = sleepTimerState(),
+            )
+        }.distinctUntilChanged()
+
     override val presentationState: StateFlow<PlaybackUiState> =
         combine(
             baseState,
             PlayerState.queue.currentIndex,
             PlayerState.castManager.state,
             PlayerState.castManager.devices,
-            snapshotFlow { Triple(UiState.showVideoViewer, PlayerState.isVideoAvailable, PlayerState.isVideoResolving) },
-        ) { state, index, castState, castDevices, videoState ->
+            snapshotState,
+        ) { state, index, castState, castDevices, snapshot ->
             state.copy(
                 currentQueueIndex = index,
                 castState = castState,
                 castDevices = castDevices,
-                isVideoModeActive = videoState.first,
-                isVideoAvailable = videoState.second,
-                isVideoResolving = videoState.third,
+                isVideoModeActive = snapshot.isVideoModeActive,
+                isVideoAvailable = snapshot.isVideoAvailable,
+                isVideoResolving = snapshot.isVideoResolving,
+                isLoading = snapshot.isLoading,
+                isReconnecting = snapshot.isReconnecting,
+                isShuffled = snapshot.isShuffled,
+                repeatMode = snapshot.repeatMode,
+                playbackSpeed = snapshot.playbackSpeed,
+                sleepTimerState = snapshot.sleepTimerState,
             )
-        }.combine(snapshotFlow { PlayerState.isPlaybackLoading }) { state, isLoading ->
-            state.copy(isLoading = isLoading)
-        }.combine(snapshotFlow { PlayerState.isReconnecting }) { state, reconnecting ->
-            state.copy(isReconnecting = reconnecting)
-        }.combine(snapshotFlow { Triple(PlayerState.shuffleEnabled, PlayerState.repeatMode, Settings.shared.playbackSpeed) }) {
-            state,
-            (shuffled, repeatMode, speed),
-            ->
-            state.copy(isShuffled = shuffled, repeatMode = repeatMode, playbackSpeed = speed)
-        }.combine(snapshotFlow { sleepTimerState() }) { state, sleepTimer ->
-            state.copy(sleepTimerState = sleepTimer)
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     // Keep synchronous snapshots current without copying the full state on unobserved position samples.

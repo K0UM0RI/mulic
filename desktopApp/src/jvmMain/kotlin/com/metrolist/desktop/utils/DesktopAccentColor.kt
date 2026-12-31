@@ -1,5 +1,8 @@
 package com.metrolist.desktop.utils
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.platform.win32.Advapi32Util
@@ -9,15 +12,20 @@ private val accentCacheLock = Any()
 private var accentCachePopulated = false
 private var cachedAccentArgb: Int? = null
 
+// The registry is not snapshot state, so derived colors read this to notice an accent change.
+private var accentRevision by mutableIntStateOf(0)
+
 internal fun invalidateDesktopAccentColorCache() {
     synchronized(accentCacheLock) {
         accentCachePopulated = false
         cachedAccentArgb = null
+        accentRevision++
     }
 }
 
-private fun readCachedWindowsAccentColor(): Int? =
-    synchronized(accentCacheLock) {
+private fun readCachedWindowsAccentColor(): Int? {
+    val _ = accentRevision
+    return synchronized(accentCacheLock) {
         if (accentCachePopulated) return cachedAccentArgb
         val value =
             runCatching {
@@ -27,6 +35,7 @@ private fun readCachedWindowsAccentColor(): Int? =
         accentCachePopulated = true
         value
     }
+}
 
 internal fun resolveDesktopSeedColor(
     configured: Color,

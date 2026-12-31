@@ -174,13 +174,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
@@ -495,6 +495,7 @@ object PlayerState {
     private const val DISCORD_CLOCK_TOLERANCE_MS = 250L
     private const val TRANSITION_PREPARATION_LEAD_MS = 30_000L
     private const val DIRECT_RENEWAL_SETUP_TIMEOUT_MS = 10_000L
+    private const val VIDEO_BUFFER_SAMPLE_MS = 1_000L
 
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
@@ -2582,24 +2583,35 @@ object PlayerState {
             }
         }
         scope.launch {
-            combine(
-                player.bufferedPosition,
-                playbackDuration,
-                snapshotFlow { isVideoPresented to video.videoFrame?.timestampMs?.div(1000L) },
-            ) { audioBuf, duration, (presented, _) ->
-                val videoBuf = if (presented && duration > 0L) video.bufferedPositionMs(duration) else 0L
-                val combinedBuf =
-                    when {
-                        !presented || duration <= 0L -> 0L
-                        audioBuf > 0L && videoBuf > 0L -> minOf(audioBuf, videoBuf)
-                        else -> maxOf(audioBuf, videoBuf)
+            snapshotFlow { isVideoPresented }.collectLatest { presented ->
+                if (!presented) {
+                    playbackBufferedPosition.value = 0L
+                    bufferedProgress = 0f
+                    return@collectLatest
+                }
+                // The video buffer has no change signal, and following frames would run this at the video's frame rate.
+                val videoSamples =
+                    flow {
+                        while (true) {
+                            emit(Unit)
+                            delay(VIDEO_BUFFER_SAMPLE_MS.milliseconds)
+                        }
                     }
-                combinedBuf to duration
-            }.collect { (buffered, duration) ->
-                playbackBufferedPosition.value = buffered
-                // Whole buffered seconds: the bar cannot show finer steps, and each change recomposes its readers.
-                bufferedProgress =
-                    if (duration > 0L) ((buffered / 1000L * 1000L).toFloat() / duration).coerceIn(0f, 1f) else 0f
+                combine(player.bufferedPosition, playbackDuration, videoSamples) { audioBuf, duration, _ ->
+                    val videoBuf = if (duration > 0L) video.bufferedPositionMs(duration) else 0L
+                    val combinedBuf =
+                        when {
+                            duration <= 0L -> 0L
+                            audioBuf > 0L && videoBuf > 0L -> minOf(audioBuf, videoBuf)
+                            else -> maxOf(audioBuf, videoBuf)
+                        }
+                    combinedBuf to duration
+                }.collect { (buffered, duration) ->
+                    playbackBufferedPosition.value = buffered
+                    // Whole buffered seconds: the bar cannot show finer steps, and each change recomposes its readers.
+                    bufferedProgress =
+                        if (duration > 0L) ((buffered / 1000L * 1000L).toFloat() / duration).coerceIn(0f, 1f) else 0f
+                }
             }
         }
 
@@ -3191,19 +3203,19 @@ object PlayerState {
         combine(
             snapshotFlow { Triple(currentTrack, isPlaybackResolving, isListenTogetherGuest()) },
             queue.state,
-            playbackPosition,
+            playbackPosition.map { it > 0L }.distinctUntilChanged(),
             snapshotFlow { repeatMode to Settings.shared.autoLoadMore },
             combine(player.currentSong, player.currentPlaybackResource) { song, resource ->
                 song?.isLive == true || resource?.isLive == true
             },
-        ) { (track, loading, guest), queueState, position, (repeat, autoplay), backendIsLive ->
+        ) { (track, loading, guest), queueState, hasPlayed, (repeat, autoplay), backendIsLive ->
             desktopMediaControls(
                 hasTrack = track != null,
                 loading = loading,
                 guest = guest,
                 queueSize = queueState.entries.size,
                 currentIndex = queueState.currentIndex,
-                positionMs = position,
+                hasPlayed = hasPlayed,
                 isLiveStream = track?.isLive == true || backendIsLive,
                 repeatMode = repeat,
                 autoLoadMore = autoplay,
@@ -5302,21 +5314,31 @@ object PlayerState {
     // A lone song starts its radio; guests still send it as a Listen Together request.
     fun playSongRadio(song: SongItem) {
         if (isListenTogetherGuest()) return playTrack(song)
+        claimRadioPlayback(song)
         startRadio(song, title = null, startPlaying = localSongChangeStartsPlayback())
     }
 
-    fun startRadio(song: SongItem) =
-        startRadio(song, title = runBlocking { getString(Res.string.song_mix_title, song.title) }, startPlaying = true)
+    fun startRadio(song: SongItem) {
+        // Claim the request before the title loads, so a song chosen meanwhile wins over this radio.
+        claimRadioPlayback(song)
+        val generation = playbackReplacementGeneration
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val title = getString(Res.string.song_mix_title, song.title)
+            if (playbackReplacementGeneration == generation) startRadio(song, title, startPlaying = true)
+        }
+    }
+
+    private fun claimRadioPlayback(song: SongItem) {
+        if (isListenTogetherGuest() || isSongBlocked(song)) return
+        _playbackReplacementGeneration.incrementAndGet()
+        _explicitPlaybackGeneration.updateAndGet { it + 1 }
+    }
 
     private fun startRadio(
         song: SongItem,
         title: String?,
         startPlaying: Boolean,
     ) {
-        if (!isListenTogetherGuest() && !isSongBlocked(song)) {
-            _playbackReplacementGeneration.incrementAndGet()
-            _explicitPlaybackGeneration.updateAndGet { it + 1 }
-        }
         if (deviceConnect.intercept(
                 DcPlaybackCommand(
                     DcPlaybackAction.REPLACE_QUEUE,
