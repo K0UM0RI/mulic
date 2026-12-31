@@ -98,39 +98,57 @@ internal class DesktopVideoLifecycle(
     private val canPlayVideo: Boolean
         get() = status().videoVisible && Settings.shared.musicVideoPlaybackEnabled
 
-    private val videoPlayer: VideoPlayer =
-        VideoPlayer(
-            onFrame = { frame ->
-                videoFrame = frame
-                lastVideoFrameMs = System.currentTimeMillis()
-            },
-            onEnded = { handleVideoEnded() },
-            onSeekLanded = { if (isVideoActive) isVideoResolving = false },
-            onRenderedFirstFrame = {
-                if (!canPlayVideo) return@VideoPlayer
-                videoCrashRecoveryAttempts = 0
-                videoRecoveryAttempts = 0
-                isVideoResolving = false
-                hasRenderedFirstFrame = true
-                lastVideoFrameMs = System.currentTimeMillis()
-                videoSeekTimeoutJob?.cancel()
-                if (audioPausedForVideo) {
-                    audioPausedForVideo = false
-                    player.resume()
-                }
-            },
-        )
+    private data class TargetSize(
+        val width: Int,
+        val height: Int,
+        val fillViewport: Boolean,
+    )
 
-    init {
-        videoPlayer.onStreamExpired = { statusCode ->
+    // Kept here because both can be set before a video creates the player.
+    private var playbackSpeed = 1f
+    private var targetSize: TargetSize? = null
+
+    /** Audio-only sessions never create a player. Only [startVideo] does, on the main thread like the setters above. */
+    private val videoPlayerDelegate = lazy { createVideoPlayer() }
+    private val videoPlayer by videoPlayerDelegate
+    private val activeVideoPlayer: VideoPlayer?
+        get() = if (videoPlayerDelegate.isInitialized()) videoPlayer else null
+
+    private fun createVideoPlayer(): VideoPlayer {
+        val created =
+            VideoPlayer(
+                onFrame = { frame ->
+                    videoFrame = frame
+                    lastVideoFrameMs = System.currentTimeMillis()
+                },
+                onEnded = { handleVideoEnded() },
+                onSeekLanded = { if (isVideoActive) isVideoResolving = false },
+                onRenderedFirstFrame = {
+                    if (!canPlayVideo) return@VideoPlayer
+                    videoCrashRecoveryAttempts = 0
+                    videoRecoveryAttempts = 0
+                    isVideoResolving = false
+                    hasRenderedFirstFrame = true
+                    lastVideoFrameMs = System.currentTimeMillis()
+                    videoSeekTimeoutJob?.cancel()
+                    if (audioPausedForVideo) {
+                        audioPausedForVideo = false
+                        player.resume()
+                    }
+                },
+            )
+        created.onStreamExpired = { statusCode ->
             val playbackJob = videoPlaybackJob
             scope.launch {
                 if (playbackJob != null && videoPlaybackJob === playbackJob) {
-                    recoverVideo(videoPlayer.getStats().videoPtsMs, reportProfile = true, statusCode = statusCode)
+                    recoverVideo(created.getStats().videoPtsMs, reportProfile = true, statusCode = statusCode)
                 }
             }
         }
-        videoPlayer.audioPtsProvider = { player.currentAudioPtsMs() }
+        created.audioPtsProvider = { player.currentAudioPtsMs() }
+        created.setPlaybackSpeed(playbackSpeed)
+        targetSize?.let { created.setTargetSize(it.width, it.height, it.fillViewport) }
+        return created
     }
 
     private var decodedFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
@@ -491,24 +509,31 @@ internal class DesktopVideoLifecycle(
     }
 
     fun resume() {
-        if (canPlayVideo && isVideoActive) videoPlayer.resume()
+        if (canPlayVideo && isVideoActive) activeVideoPlayer?.resume()
     }
 
     fun pause() {
-        if (isVideoActive && !audioPausedForVideo) videoPlayer.pause()
+        if (isVideoActive && !audioPausedForVideo) activeVideoPlayer?.pause()
     }
 
-    fun setPlaybackSpeed(speed: Float) = videoPlayer.setPlaybackSpeed(speed)
+    fun setPlaybackSpeed(speed: Float) {
+        playbackSpeed = speed
+        activeVideoPlayer?.setPlaybackSpeed(speed)
+    }
 
-    fun bufferedPositionMs(duration: Long): Long = videoPlayer.getBufferedPositionMs(duration)
+    fun bufferedPositionMs(duration: Long): Long = activeVideoPlayer?.getBufferedPositionMs(duration) ?: 0L
 
     fun setTargetSize(
         width: Int,
         height: Int,
         fillViewport: Boolean = false,
-    ) = videoPlayer.setTargetSize(width, height, fillViewport)
+    ) {
+        targetSize = TargetSize(width, height, fillViewport)
+        activeVideoPlayer?.setTargetSize(width, height, fillViewport)
+    }
 
-    fun isPlayingResource(resource: PlaybackResource): Boolean = isVideoActive && videoPlayer.currentUrl == resource.videoUrl
+    fun isPlayingResource(resource: PlaybackResource): Boolean =
+        isVideoActive && activeVideoPlayer?.let { it.currentUrl == resource.videoUrl } == true
 
     fun resetCrashRecovery() {
         videoCrashRecoveryAttempts = 0
@@ -556,7 +581,7 @@ internal class DesktopVideoLifecycle(
         videoRecoveryStartMs = null
         videoFrameSongId = null
         videoFrame = null
-        videoPlayer.close()
+        activeVideoPlayer?.close()
         NativeMemoryTrimmer.schedule()
         isVideoActive = false
         isVideoResolving = false
@@ -725,7 +750,7 @@ internal class DesktopVideoLifecycle(
     }
 
     fun getVideoStats(): VideoPlayerStats {
-        val stats = videoPlayer.getStats()
+        val stats = activeVideoPlayer?.getStats() ?: VideoPlayerStats()
         val song = status().song
         val vid = stats.videoId.ifBlank { song?.id ?: "" }
         val pos = player.currentPlaybackPositionMs()
@@ -741,7 +766,7 @@ internal class DesktopVideoLifecycle(
             } else {
                 "Local Video Stream"
             }
-        val activeAudioClock = if (videoPlayer.hasOwnAudio) stats.audioClockMs else pos
+        val activeAudioClock = if (activeVideoPlayer?.hasOwnAudio == true) stats.audioClockMs else pos
         val syncOffset = activeAudioClock - stats.videoPtsMs
         val counterpart = res?.counterpartSource ?: ""
         val mvVid = res?.musicVideoId
@@ -802,10 +827,10 @@ internal class DesktopVideoLifecycle(
     }
 
     fun updateVideoAudioRouting(level: Float = status().volume) {
-        val videoOwnsAudio = isVideoActive && videoPlayer.hasOwnAudio
+        val videoOwnsAudio = isVideoActive && activeVideoPlayer?.hasOwnAudio == true
         player.setAudioOutputEnabled(status().audioOutputEnabled && !videoOwnsAudio)
         player.setVolumeFraction(level)
-        videoPlayer.setVolume(if (status().audioOutputEnabled) player.outputVolume else 0f)
+        activeVideoPlayer?.setVolume(if (status().audioOutputEnabled) player.outputVolume else 0f)
     }
 
     fun startVideo(
@@ -859,6 +884,8 @@ internal class DesktopVideoLifecycle(
                         return@launch
                     }
 
+                    // Create it here on the main thread, so a speed or size change cannot race the IO load below.
+                    val videoPlayer = videoPlayerDelegate.value
                     val positionProvider: () -> Long = { videoRecoveryStartMs ?: player.currentPlaybackPositionMs() }
 
                     val loaded =
@@ -993,6 +1020,6 @@ internal class DesktopVideoLifecycle(
         videoSeekTimeoutJob?.cancel()
         videoStallWatchdogJob?.cancel()
         videoPlaybackJob?.cancel()
-        videoPlayer.dispose()
+        activeVideoPlayer?.dispose()
     }
 }

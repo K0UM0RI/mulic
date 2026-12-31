@@ -24,6 +24,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -32,16 +34,28 @@ object AuthState {
     private var accountInfoJob: Job? = null
     private var accountInfoGeneration = 0L
 
+    /** Brand page whose history was last requested, so its session update does not request the same history again. */
+    private var historyPageId: String? = null
+
     val isSignedIn: Boolean
         get() = AuthManager().isLoggedIn
     var profilePicUrl by mutableStateOf<String?>(null)
 
     init {
         scope.launch {
-            GlobalYouTube.innerTube.sessionFlow.collect { session ->
-                if (session.delegatedSessionId != null && isSignedIn) PlayerState.refreshHistory()
-            }
+            GlobalYouTube.innerTube.sessionFlow
+                .map { it.delegatedSessionId }
+                .distinctUntilChanged()
+                .collect { pageId ->
+                    if (pageId != null && pageId != historyPageId && isSignedIn) PlayerState.refreshHistory()
+                    historyPageId = pageId
+                }
         }
+    }
+
+    private fun refreshHistory() {
+        historyPageId = GlobalYouTube.innerTube.sessionFlow.value.delegatedSessionId
+        PlayerState.refreshHistory()
     }
 
     fun onCredentialsSaved() {
@@ -50,7 +64,7 @@ object AuthState {
         UiState.showSignIn = false
         UiState.showSwitchChannel = false
         fetchAccountInfo()
-        PlayerState.refreshHistory()
+        refreshHistory()
         HomeState.fetchHomeData()
         LibraryContentState.fetchLibraryData(force = true)
     }
@@ -82,7 +96,7 @@ object AuthState {
             LibraryContentState.fetchLibraryData(force = true)
         }
 
-        PlayerState.refreshHistory()
+        refreshHistory()
         HomeState.fetchHomeData()
     }
 
@@ -100,8 +114,10 @@ object AuthState {
                         Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
                         Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
                     }
-                    // The library may have loaded before this account refresh installed the brand page.
-                    if (generation == accountInfoGeneration && isSignedIn && AuthManager().resolveDelegatedSession()) {
+                    // The library may have loaded before this resolved the account. It reloads by itself for a new brand page.
+                    if (generation == accountInfoGeneration && isSignedIn && AuthManager().resolveDelegatedSession() &&
+                        GlobalYouTube.innerTube.sessionFlow.value.delegatedSessionId == null
+                    ) {
                         LibraryContentState.fetchLibraryData(force = true)
                     }
                 } catch (error: CancellationException) {
