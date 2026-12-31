@@ -51,6 +51,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,6 +137,7 @@ import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.HomePaginationTrigger
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import com.metrolist.shared.viewmodels.homePaginationKey
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import org.jetbrains.compose.resources.stringResource
 
@@ -275,6 +277,41 @@ fun HomeContent(
             } else {
                 effectiveShelves
             }
+        var emptyTabAutoFetches by remember(activeHomeTab, uiState.sessionKey, uiState.isRefreshing) { mutableIntStateOf(0) }
+        val canAutoLoadEmptyTab =
+            tabsActive &&
+                activeHomeTab != MulicHomeTab.SPEED_DIAL &&
+                displayedShelves.isEmpty() &&
+                !offlineMode &&
+                effectiveOnLoadMore != null &&
+                emptyTabAutoFetches < 4 &&
+                uiState.homePaginationKey != null &&
+                !uiState.loadMoreError
+        LaunchedEffect(
+            canAutoLoadEmptyTab,
+            uiState.homePaginationKey,
+            uiState.isLoading,
+            uiState.isRefreshing,
+            uiState.isRestoringCache,
+            uiState.isRevalidating,
+            uiState.isContentLoading,
+            uiState.isAllContentPending,
+            uiState.isLoadingMore,
+        ) {
+            if (
+                canAutoLoadEmptyTab &&
+                !uiState.isLoading &&
+                !uiState.isRefreshing &&
+                !uiState.isRestoringCache &&
+                !uiState.isRevalidating &&
+                !uiState.isContentLoading &&
+                !uiState.isAllContentPending &&
+                !uiState.isLoadingMore
+            ) {
+                emptyTabAutoFetches++
+                effectiveOnLoadMore?.invoke()
+            }
+        }
 
         DragScrollableColumn(
             desktopScrollbar = true,
@@ -325,7 +362,17 @@ fun HomeContent(
                 itemFadeOutSpec = itemFadeOutSpec,
             )
 
-            if (tabsActive && displayedShelves.isEmpty() && !uiState.isLoading && !uiState.isContentLoading && !uiState.isLoadingMore) {
+            if (
+                tabsActive &&
+                displayedShelves.isEmpty() &&
+                !canAutoLoadEmptyTab &&
+                !uiState.isLoading &&
+                !uiState.isRefreshing &&
+                !uiState.isRestoringCache &&
+                !uiState.isContentLoading &&
+                !uiState.isAllContentPending &&
+                !uiState.isLoadingMore
+            ) {
                 item(key = "mulic_home_tab_empty") {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -337,7 +384,7 @@ fun HomeContent(
                 }
             }
 
-            if (uiState.isContentLoading || uiState.isLoadingMore) {
+            if (uiState.isContentLoading || uiState.isLoadingMore || canAutoLoadEmptyTab) {
                 item(key = "home_content_loading") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         ContainedLoadingIndicator(Modifier.semantics { contentDescription = text.loading })
@@ -431,7 +478,7 @@ private fun rememberHomePagination(
         }
     }
 
-    LaunchedEffect(lifecycle, listState, uiState.selectedChip, uiState.isRefreshing) {
+    LaunchedEffect(lifecycle, listState, uiState.selectedChip, uiState.isRefreshing, onLoadMore != null) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val trigger = HomePaginationTrigger()
             snapshotFlow {
@@ -439,7 +486,8 @@ private fun rememberHomePagination(
                 val revision = if (nearEnd) maxOf(nearEndScrollRevision, connection.forwardScrollCount) else 0L
                 Triple(currentState, nearEnd, revision)
             }.collect { (state, nearEnd, revision) ->
-                if (trigger.shouldLoad(state, nearEnd, revision)) loadMore?.invoke()
+                val handler = loadMore
+                if (handler != null && trigger.shouldLoad(state, nearEnd, revision)) handler.invoke()
             }
         }
     }

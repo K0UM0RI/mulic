@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
@@ -43,6 +46,7 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.filter_library
+import com.metrolist.shared.generated.resources.mulic_folder_create_and_move
 import com.metrolist.shared.generated.resources.mulic_folder_delete
 import com.metrolist.shared.generated.resources.mulic_folder_delete_confirm
 import com.metrolist.shared.generated.resources.mulic_folder_items_count
@@ -306,30 +310,6 @@ fun rememberMovePlaylistToFolderAction(
 }
 
 @Composable
-fun MulicFolderRootActionsRow(
-    onNewFolder: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AssistChip(
-            onClick = onNewFolder,
-            label = { Text(stringResource(Res.string.mulic_folder_new)) },
-            leadingIcon = {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.CreateNewFolder,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
-        )
-    }
-}
-
-@Composable
 fun MulicFolderBreadcrumbBar(
     path: List<PlaylistFolder>,
     onNavigateRoot: () -> Unit,
@@ -544,14 +524,18 @@ fun MulicPlaylistFolderItem(
                         imageVector = MetrolistIcons.Outlined.Folder,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(48.dp).align(Alignment.Center),
+                        modifier = Modifier.size(40.dp).align(Alignment.Center),
                     )
-                    Box(Modifier.align(Alignment.TopEnd)) {
-                        IconButton(onClick = { showMenu = true }) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.size(32.dp),
+                        ) {
                             Icon(
                                 imageVector = MetrolistIcons.Outlined.MoreVert,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                         folderMenu()
@@ -693,17 +677,101 @@ fun MulicMoveToFolderDialog(
     currentFolderId: String?,
     excludedFolderIds: Set<String> = emptySet(),
     onSelectFolder: (String?) -> Unit,
+    onCreateAndSelectFolder: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val candidates = state.folders.filterNot { it.id in excludedFolderIds }
+    var isCreatingFolder by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.mulic_folder_move_to)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (onCreateAndSelectFolder != null) {
+                    if (!isCreatingFolder) {
+                        Surface(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isCreatingFolder = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(MetrolistIcons.Outlined.CreateNewFolder, contentDescription = null)
+                                Text(
+                                    text = stringResource(Res.string.mulic_folder_new),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = newFolderName,
+                                    onValueChange = { newFolderName = it },
+                                    singleLine = true,
+                                    label = { Text(stringResource(Res.string.mulic_folder_name_hint)) },
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions =
+                                        KeyboardActions(
+                                            onDone = {
+                                                val trimmed = newFolderName.trim()
+                                                if (trimmed.isNotEmpty()) {
+                                                    onCreateAndSelectFolder(trimmed)
+                                                    onDismiss()
+                                                }
+                                            },
+                                        ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            isCreatingFolder = false
+                                            newFolderName = ""
+                                        },
+                                    ) {
+                                        Text(stringResource(Res.string.cancel))
+                                    }
+                                    TextButton(
+                                        enabled = newFolderName.isNotBlank(),
+                                        onClick = {
+                                            onCreateAndSelectFolder(newFolderName.trim())
+                                            onDismiss()
+                                        },
+                                    ) {
+                                        Text(stringResource(Res.string.mulic_folder_create_and_move))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
                 Surface(
                     modifier =
                         Modifier

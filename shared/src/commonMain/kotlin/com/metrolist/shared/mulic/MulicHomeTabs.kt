@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,7 +39,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.screens.HomeShelf
 import com.metrolist.shared.ui.screens.HomeShelfStyle
-import com.metrolist.shared.ui.theme.MdSpacing
 import org.jetbrains.compose.resources.stringResource
 
 enum class MulicHomeTab {
@@ -82,7 +80,8 @@ fun classifyShelfTab(shelf: HomeShelf): MulicHomeTab =
     when {
         shelf.style == HomeShelfStyle.SPEED_DIAL -> MulicHomeTab.SPEED_DIAL
         shelf.style == HomeShelfStyle.SIMILAR_TO -> MulicHomeTab.ARTISTS_SIMILAR
-        shelf.items.isNotEmpty() && shelf.items.all { it is ArtistItem } -> MulicHomeTab.ARTISTS_SIMILAR
+        shelf.headerArtistId != null -> MulicHomeTab.ARTISTS_SIMILAR
+        shelf.items.isNotEmpty() && shelf.items.count { it is ArtistItem } * 2 >= shelf.items.size -> MulicHomeTab.ARTISTS_SIMILAR
         else -> MulicHomeTab.DISCOVER
     }
 
@@ -122,13 +121,13 @@ fun MulicHomeTabBar(
                 Modifier
                     .widthIn(max = ContentMaxWidth)
                     .fillMaxWidth()
-                    .padding(horizontal = MdSpacing.md, vertical = MdSpacing.xs),
+                    .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 visibleTabs.forEach { tab ->

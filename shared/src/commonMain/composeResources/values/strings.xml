@@ -6553,4 +6553,5 @@
     <string name="mulic_folder_play">Play folder</string>
     <string name="mulic_folder_empty">This folder is empty</string>
     <string name="mulic_folder_items_count">%1$d items</string>
+    <string name="mulic_folder_create_and_move">Create &amp; move</string>
 </resources>

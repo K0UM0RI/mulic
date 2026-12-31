@@ -105,7 +105,6 @@ import com.metrolist.shared.generated.resources.you
 import com.metrolist.shared.mulic.MulicDeleteFolderDialog
 import com.metrolist.shared.mulic.MulicFolderBreadcrumbBar
 import com.metrolist.shared.mulic.MulicFolderNameDialog
-import com.metrolist.shared.mulic.MulicFolderRootActionsRow
 import com.metrolist.shared.mulic.MulicMoveToFolderDialog
 import com.metrolist.shared.mulic.MulicPlaylistFolderItem
 import com.metrolist.shared.mulic.MulicPlaylistFoldersStore
@@ -693,27 +692,36 @@ fun LibraryContent(
                         verticalArrangement = Arrangement.spacedBy(layout.verticalGap),
                     ) {
                         item(key = "library_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
-                            LibraryHeader(
-                                text = text,
-                                selectedFilter = effectiveFilter,
-                                isGridView = isGridView,
-                                sortType = effectiveSortType,
-                                isSearchOpen = isSearchOpen,
-                                onSearchToggle = toggleSearch,
-                                onFilterChange = onFilterChange,
-                                onGridViewChange = onGridViewChange,
-                            )
-                        }
-                        if (onSearchQueryChange != null) {
-                            item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {
-                                ExpandableSearchBar(
-                                    visible = isSearchOpen,
-                                    query = searchQuery,
-                                    onQueryChange = onSearchQueryChange,
-                                    onClose = toggleSearch,
-                                    placeholder = text.searchPlaceholder,
-                                    modifier = Modifier.padding(top = 8.dp),
+                            Column(Modifier.fillMaxWidth()) {
+                                LibraryHeader(
+                                    text = text,
+                                    selectedFilter = effectiveFilter,
+                                    isGridView = isGridView,
+                                    sortType = effectiveSortType,
+                                    isSearchOpen = isSearchOpen,
+                                    onSearchToggle = toggleSearch,
+                                    onFilterChange = onFilterChange,
+                                    onGridViewChange = onGridViewChange,
+                                    onNewFolderClick =
+                                        if (foldersActive) {
+                                            {
+                                                createFolderParentId = activeFolderId
+                                                showCreateFolderDialog = true
+                                            }
+                                        } else {
+                                            null
+                                        },
                                 )
+                                if (onSearchQueryChange != null) {
+                                    ExpandableSearchBar(
+                                        visible = isSearchOpen,
+                                        query = searchQuery,
+                                        onQueryChange = onSearchQueryChange,
+                                        onClose = toggleSearch,
+                                        placeholder = text.searchPlaceholder,
+                                        modifier = if (isSearchOpen) Modifier.padding(top = 8.dp) else Modifier,
+                                    )
+                                }
                             }
                         }
                         if (!isLoading && error) {
@@ -743,18 +751,9 @@ fun LibraryContent(
                                 }
                             }
                         }
-                        if (foldersActive) {
+                        if (foldersActive && activeFolderId != null) {
                             val currentFolderId = activeFolderId
-                            if (currentFolderId == null) {
-                                item(key = "mulic_folder_root_actions", contentType = "folder_bar", span = { GridItemSpan(maxLineSpan) }) {
-                                    MulicFolderRootActionsRow(
-                                        onNewFolder = {
-                                            createFolderParentId = null
-                                            showCreateFolderDialog = true
-                                        },
-                                    )
-                                }
-                            } else {
+                            if (currentFolderId != null) {
                                 val path = MulicPlaylistFoldersStore.folderPath(foldersState, currentFolderId)
                                 val currentFolder = path.lastOrNull()
                                 if (currentFolder != null) {
@@ -961,6 +960,12 @@ fun LibraryContent(
                 currentFolderId = folder.parentId,
                 excludedFolderIds = excluded,
                 onSelectFolder = { targetId -> MulicPlaylistFoldersStore.moveFolder(folder.id, targetId) },
+                onCreateAndSelectFolder = { name ->
+                    val created = MulicPlaylistFoldersStore.createFolder(name, parentId = null)
+                    if (created != null) {
+                        MulicPlaylistFoldersStore.moveFolder(folder.id, created.id)
+                    }
+                },
                 onDismiss = { movingFolder = null },
             )
         }
@@ -979,6 +984,12 @@ fun LibraryContent(
                 state = foldersState,
                 currentFolderId = MulicPlaylistFoldersStore.folderForPlaylist(foldersState, playlistId),
                 onSelectFolder = { targetId -> MulicPlaylistFoldersStore.movePlaylistToFolder(playlistId, targetId) },
+                onCreateAndSelectFolder = { name ->
+                    val created = MulicPlaylistFoldersStore.createFolder(name, parentId = activeFolderId)
+                    if (created != null) {
+                        MulicPlaylistFoldersStore.movePlaylistToFolder(playlistId, created.id)
+                    }
+                },
                 onDismiss = MulicPlaylistFoldersStore::clearMovePlaylistRequest,
             )
         }
@@ -1030,6 +1041,7 @@ private fun LibraryHeader(
     onSearchToggle: () -> Unit,
     onFilterChange: (LibraryFilter?) -> Unit,
     onGridViewChange: (Boolean) -> Unit,
+    onNewFolderClick: (() -> Unit)? = null,
 ) {
     var gridSizeExpanded by remember { mutableStateOf(false) }
     var gridSizeMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
@@ -1170,6 +1182,23 @@ private fun LibraryHeader(
                         selectedOption = Settings.shared.libraryGridColumns,
                         optionLabel = { it.toString() },
                         onOptionSelected = { Settings.shared.libraryGridColumns = it },
+                    )
+                }
+            }
+            if (onNewFolderClick != null) {
+                FilledTonalIconButton(
+                    onClick = onNewFolderClick,
+                    modifier = Modifier.size(40.dp).tvFocusHighlight(CircleShape),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.CreateNewFolder,
+                        contentDescription = stringResource(Res.string.mulic_folder_new),
                     )
                 }
             }
