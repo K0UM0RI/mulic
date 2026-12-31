@@ -19,13 +19,13 @@ import androidx.core.graphics.createBitmap
 import com.metrolist.android.R
 import kotlin.math.roundToInt
 
-/** The song's artwork, or a themed note placeholder matching the current app color scheme. */
+/** The song's artwork, or a themed logo placeholder matching the current app color scheme. */
 internal fun MulicWidgetFrame.artworkOrLogo(context: Context): Bitmap =
     artwork ?: createBitmap(LOGO_PX, LOGO_PX).also { bitmap ->
         val canvas = Canvas(bitmap)
         val scheme = schemes.current(context)
         canvas.drawColor(scheme.primaryContainer.toArgb())
-        AppCompatResources.getDrawable(context, R.drawable.ic_launcher_foreground)?.mutate()?.let { glyph ->
+        AppCompatResources.getDrawable(context, R.drawable.mulic_logo_mark)?.mutate()?.let { glyph ->
             glyph.setTint(scheme.onPrimaryContainer.toArgb())
             val iconSize = (LOGO_PX * LOGO_ICON_SCALE).roundToInt()
             val inset = (LOGO_PX - iconSize) / 2
