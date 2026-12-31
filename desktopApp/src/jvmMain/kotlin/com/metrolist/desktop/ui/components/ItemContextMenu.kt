@@ -76,6 +76,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.mulic.rememberDesktopDownloadLyricsAction
+import com.metrolist.shared.mulic.rememberMovePlaylistToFolderAction
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
@@ -655,8 +656,14 @@ fun PlaylistContextMenu(
             onEdit = onEdit,
             onDelete = onDelete,
             additionalActions =
-                listOf(rememberDesktopDownloadLyricsAction({ run -> withMediaSongs(playlist, downloadSongs, run) }, onDismiss)) +
-                    additionalActions,
+                listOfNotNull(
+                    rememberDesktopDownloadLyricsAction({ run -> withMediaSongs(playlist, downloadSongs, run) }, onDismiss),
+                    if (!playlist.id.startsWith("auto:")) {
+                        rememberMovePlaylistToFolderAction(playlist.id, onDismiss)
+                    } else {
+                        null
+                    },
+                ) + additionalActions,
         )
     }
     PopupContent(removal.pendingIds) { ids ->

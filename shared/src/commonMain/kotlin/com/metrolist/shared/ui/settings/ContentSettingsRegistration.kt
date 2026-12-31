@@ -277,6 +277,14 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
             ) {
                 settings.hideHomeGenreChips = it
             }
+            switch(
+                id = "useHomeTabs",
+                title = stringResource(Res.string.mulic_home_tabs),
+                description = stringResource(Res.string.mulic_home_tabs_desc),
+                checked = settings.useHomeTabs,
+            ) {
+                settings.useHomeTabs = it
+            }
         }
         val artistIconSourceChoices = host.hostChoices[SettingsHostChoice.ARTIST_ICON_SOURCE].orEmpty()
         val artistBannerSourceChoices = host.hostChoices[SettingsHostChoice.ARTIST_BANNER_SOURCE].orEmpty()

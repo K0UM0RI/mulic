@@ -6531,4 +6531,26 @@
     <string name="mulic_onboarding_drive_connected_desc">Connected as %1$s. Your Mulic settings, display profiles, and listening stats are ready to sync.</string>
     <string name="mulic_onboarding_drive_connect">Connect Google Drive</string>
     <string name="mulic_onboarding_drive_skip">Skip for now</string>
+    <string name="mulic_home_tabs">Home tabs</string>
+    <string name="mulic_home_tabs_desc">Split Home into Speed Dial, Discover, and Artists tabs for faster loading and less clutter</string>
+    <string name="mulic_home_tab_speed_dial">Speed Dial</string>
+    <string name="mulic_home_tab_discover">Discover</string>
+    <string name="mulic_home_tab_artists">Artists &amp; Similar</string>
+    <string name="mulic_home_customize">Customize Home</string>
+    <string name="mulic_home_customize_tabs">Visible tabs</string>
+    <string name="mulic_home_customize_sections">Home sections</string>
+    <string name="mulic_home_customize_reset_sections">Show all sections</string>
+    <string name="mulic_home_tab_empty">Nothing here yet. Pull to refresh or switch tabs.</string>
+    <string name="mulic_folder_new">New folder</string>
+    <string name="mulic_folder_new_subfolder">New subfolder</string>
+    <string name="mulic_folder_name_hint">Folder name</string>
+    <string name="mulic_folder_rename">Rename folder</string>
+    <string name="mulic_folder_delete">Delete folder</string>
+    <string name="mulic_folder_delete_confirm">Delete "%1$s"? Playlists and subfolders inside will be moved back to the parent level.</string>
+    <string name="mulic_folder_move_to">Move to folder</string>
+    <string name="mulic_folder_move_root">Library root (no folder)</string>
+    <string name="mulic_folder_shuffle">Shuffle folder</string>
+    <string name="mulic_folder_play">Play folder</string>
+    <string name="mulic_folder_empty">This folder is empty</string>
+    <string name="mulic_folder_items_count">%1$d items</string>
 </resources>

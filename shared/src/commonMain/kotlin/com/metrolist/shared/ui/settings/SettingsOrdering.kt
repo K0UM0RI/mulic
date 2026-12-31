@@ -131,6 +131,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "hidePodcasts",
                         "hidePlaylistRecommendations",
                         "hideHomeGenreChips",
+                        "useHomeTabs",
                         "blockAiArtists",
                         "skipSoundProofArtists",
                         "hideShortSongs",

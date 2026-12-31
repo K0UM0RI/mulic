@@ -52,8 +52,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -88,7 +90,13 @@ import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.constants.gridCaptionHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.artist_play_all
+import com.metrolist.shared.generated.resources.mulic_home_tab_empty
 import com.metrolist.shared.generated.resources.refreshing
+import com.metrolist.shared.mulic.MulicHomeCustomizeDialog
+import com.metrolist.shared.mulic.MulicHomeTab
+import com.metrolist.shared.mulic.MulicHomeTabBar
+import com.metrolist.shared.mulic.filterShelvesForHomeTab
+import com.metrolist.shared.mulic.visibleHomeTabs
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -232,7 +240,17 @@ fun HomeContent(
         }
     val localShelfCache = remember { HomeShelfCache() }
     val offlineMode by PlaybackNetworkStateStore.blocked.collectAsState()
-    val scrollConnection = rememberHomePagination(uiState, listState, onLoadMore)
+    val useHomeTabs = Settings.shared.useHomeTabs
+    val hiddenTabsRaw = Settings.shared.hiddenHomeTabs
+    val visibleTabs = remember(hiddenTabsRaw) { visibleHomeTabs(hiddenTabsRaw) }
+    var selectedHomeTab by rememberSaveable { mutableStateOf(MulicHomeTab.SPEED_DIAL) }
+    val activeHomeTab = if (selectedHomeTab in visibleTabs) selectedHomeTab else visibleTabs.first()
+    var showCustomizeHome by remember { mutableStateOf(false) }
+    val chipSelected = uiState.selectedChip != null
+    val tabsActive = useHomeTabs && !chipSelected
+    // Keep Speed Dial lightweight by skipping continuation fetches until the user switches tabs.
+    val effectiveOnLoadMore = if (tabsActive && activeHomeTab == MulicHomeTab.SPEED_DIAL) null else onLoadMore
+    val scrollConnection = rememberHomePagination(uiState, listState, effectiveOnLoadMore)
     val motionScheme = MaterialTheme.motionScheme
     val itemFadeInSpec = remember(motionScheme) { motionScheme.defaultEffectsSpec<Float>() }
     val itemPlacementSpec = remember(motionScheme) { motionScheme.defaultSpatialSpec<IntOffset>() }
@@ -251,6 +269,12 @@ fun HomeContent(
                     built
                 }
             }
+        val displayedShelves =
+            if (tabsActive) {
+                filterShelvesForHomeTab(effectiveShelves, activeHomeTab, chipSelected = false)
+            } else {
+                effectiveShelves
+            }
 
         DragScrollableColumn(
             desktopScrollbar = true,
@@ -260,10 +284,21 @@ fun HomeContent(
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 8.dp),
         ) {
+            if (tabsActive) {
+                item(key = "mulic_home_tabs") {
+                    MulicHomeTabBar(
+                        visibleTabs = visibleTabs,
+                        activeTab = activeHomeTab,
+                        onSelectTab = { selectedHomeTab = it },
+                        onCustomizeClick = { showCustomizeHome = true },
+                    )
+                }
+            }
+
             header?.invoke(this, horizontalShelves)
 
             renderHomeShelves(
-                shelves = effectiveShelves,
+                shelves = displayedShelves,
                 shuffleLabel = text.shuffle,
                 onItemClick = onItemClick,
                 onVideoItemClick = onVideoItemClick,
@@ -290,6 +325,18 @@ fun HomeContent(
                 itemFadeOutSpec = itemFadeOutSpec,
             )
 
+            if (tabsActive && displayedShelves.isEmpty() && !uiState.isLoading && !uiState.isContentLoading && !uiState.isLoadingMore) {
+                item(key = "mulic_home_tab_empty") {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(Res.string.mulic_home_tab_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             if (uiState.isContentLoading || uiState.isLoadingMore) {
                 item(key = "home_content_loading") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -298,13 +345,21 @@ fun HomeContent(
                 }
             }
 
-            if (!uiState.isLoading && uiState.error == null && uiState.loadMoreError && onLoadMore != null) {
+            if (!uiState.isLoading && uiState.error == null && uiState.loadMoreError && effectiveOnLoadMore != null) {
                 item(key = "home_load_more_retry") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = onLoadMore, shapes = ButtonDefaults.shapes()) { Text(text.tryAgain) }
+                        TextButton(onClick = effectiveOnLoadMore, shapes = ButtonDefaults.shapes()) { Text(text.tryAgain) }
                     }
                 }
             }
+        }
+
+        if (showCustomizeHome) {
+            MulicHomeCustomizeDialog(
+                shelves = effectiveShelves,
+                hiddenTabsRaw = hiddenTabsRaw,
+                onDismiss = { showCustomizeHome = false },
+            )
         }
 
         HomeRevalidationIndicator(

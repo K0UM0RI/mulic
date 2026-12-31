@@ -54,7 +54,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -92,10 +94,23 @@ import com.metrolist.shared.generated.resources.library_albums_liked_empty
 import com.metrolist.shared.generated.resources.library_artists_subscribed_empty
 import com.metrolist.shared.generated.resources.library_load_failed
 import com.metrolist.shared.generated.resources.liked
+import com.metrolist.shared.generated.resources.mulic_folder_empty
+import com.metrolist.shared.generated.resources.mulic_folder_new
+import com.metrolist.shared.generated.resources.mulic_folder_new_subfolder
+import com.metrolist.shared.generated.resources.mulic_folder_rename
 import com.metrolist.shared.generated.resources.song_count
 import com.metrolist.shared.generated.resources.subscribed
 import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.you
+import com.metrolist.shared.mulic.MulicDeleteFolderDialog
+import com.metrolist.shared.mulic.MulicFolderBreadcrumbBar
+import com.metrolist.shared.mulic.MulicFolderNameDialog
+import com.metrolist.shared.mulic.MulicFolderRootActionsRow
+import com.metrolist.shared.mulic.MulicMoveToFolderDialog
+import com.metrolist.shared.mulic.MulicPlaylistFolderItem
+import com.metrolist.shared.mulic.MulicPlaylistFoldersStore
+import com.metrolist.shared.mulic.PlaylistFolder
+import kotlinx.coroutines.launch
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BuiltinPlaylist
@@ -503,6 +518,78 @@ fun LibraryContent(
                 if (reorderEnabled) orderLibraryItems(prepared, reorderOrder) else prepared
             }
 
+        val folderScope = rememberCoroutineScope()
+        val foldersJson = Settings.shared.playlistFoldersJson
+        val foldersState = remember(foldersJson) { MulicPlaylistFoldersStore.parse(foldersJson) }
+        val movePlaylistRequest by MulicPlaylistFoldersStore.movePlaylistRequest.collectAsStateWithLifecycle()
+        var activeFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+        var showCreateFolderDialog by remember { mutableStateOf(false) }
+        var createFolderParentId by remember { mutableStateOf<String?>(null) }
+        var renamingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
+        var movingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
+        var deletingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
+
+        val foldersActive =
+            (effectiveFilter == null || effectiveFilter == LibraryFilter.PLAYLISTS) &&
+                searchQuery.isBlank()
+        LaunchedEffect(foldersActive, foldersState, activeFolderId) {
+            if (!foldersActive || (activeFolderId != null && foldersState.folders.none { it.id == activeFolderId })) {
+                activeFolderId = null
+            }
+        }
+        val visibleFolders =
+            remember(foldersActive, foldersState, activeFolderId) {
+                if (!foldersActive) {
+                    emptyList()
+                } else {
+                    foldersState.folders
+                        .filter { it.parentId == activeFolderId }
+                        .sortedBy { it.name.lowercase() }
+                }
+            }
+        val displayedAutoPlaylists =
+            if (foldersActive && activeFolderId != null) emptyList() else searchedAutoPlaylists
+        val displayedItems =
+            remember(searchedItems, foldersActive, foldersState, activeFolderId) {
+                when {
+                    !foldersActive -> {
+                        searchedItems
+                    }
+
+                    activeFolderId == null -> {
+                        val assigned = MulicPlaylistFoldersStore.allAssignedPlaylistIds(foldersState)
+                        if (assigned.isEmpty()) {
+                            searchedItems
+                        } else {
+                            searchedItems.filterNot { it is PlaylistItem && it.id in assigned }
+                        }
+                    }
+
+                    else -> {
+                        val folderPlaylistIds =
+                            foldersState.folders
+                                .firstOrNull { it.id == activeFolderId }
+                                ?.playlistIds
+                                ?.toSet()
+                                .orEmpty()
+                        searchedItems.filter { it is PlaylistItem && it.id in folderPlaylistIds }
+                    }
+                }
+            }
+
+        fun playFolder(
+            folderId: String,
+            shuffle: Boolean,
+        ) {
+            folderScope.launch {
+                val songs = MulicPlaylistFoldersStore.loadFolderSongs(foldersState, folderId)
+                if (songs.isNotEmpty()) {
+                    val queue = if (shuffle) songs.shuffled() else songs
+                    onPlaySongs(queue, 0)
+                }
+            }
+        }
+
         val haptics = rememberMetrolistHaptics()
 
         fun moveItem(
@@ -656,13 +743,51 @@ fun LibraryContent(
                                 }
                             }
                         }
+                        if (foldersActive) {
+                            val currentFolderId = activeFolderId
+                            if (currentFolderId == null) {
+                                item(key = "mulic_folder_root_actions", contentType = "folder_bar", span = { GridItemSpan(maxLineSpan) }) {
+                                    MulicFolderRootActionsRow(
+                                        onNewFolder = {
+                                            createFolderParentId = null
+                                            showCreateFolderDialog = true
+                                        },
+                                    )
+                                }
+                            } else {
+                                val path = MulicPlaylistFoldersStore.folderPath(foldersState, currentFolderId)
+                                val currentFolder = path.lastOrNull()
+                                if (currentFolder != null) {
+                                    item(
+                                        key = "mulic_folder_breadcrumb_$currentFolderId",
+                                        contentType = "folder_bar",
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        MulicFolderBreadcrumbBar(
+                                            path = path,
+                                            onNavigateRoot = { activeFolderId = null },
+                                            onNavigateFolder = { activeFolderId = it },
+                                            onPlayFolder = { playFolder(currentFolder.id, shuffle = false) },
+                                            onShuffleFolder = { playFolder(currentFolder.id, shuffle = true) },
+                                            onNewSubfolder = {
+                                                createFolderParentId = currentFolder.id
+                                                showCreateFolderDialog = true
+                                            },
+                                            onRenameFolder = { renamingFolder = currentFolder },
+                                            onMoveFolder = { movingFolder = currentFolder },
+                                            onDeleteFolder = { deletingFolder = currentFolder },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         items(
-                            count = searchedAutoPlaylists.size,
-                            key = { "auto_${searchedAutoPlaylists[it].type}" },
+                            count = displayedAutoPlaylists.size,
+                            key = { "auto_${displayedAutoPlaylists[it].type}" },
                             contentType = { "auto_playlist" },
                             span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                         ) { index ->
-                            val playlist = searchedAutoPlaylists[index]
+                            val playlist = displayedAutoPlaylists[index]
                             Box(Modifier.animateItem(placementSpec = slideMotion())) {
                                 itemContainer(
                                     HiddenLibraryItem(
@@ -679,7 +804,33 @@ fun LibraryContent(
                                 }
                             }
                         }
-                        if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty() && !error) {
+                        items(
+                            count = visibleFolders.size,
+                            key = { "mulic_folder_${visibleFolders[it].id}" },
+                            contentType = { "playlist_folder" },
+                            span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
+                        ) { index ->
+                            val folder = visibleFolders[index]
+                            val count = MulicPlaylistFoldersStore.directChildrenCount(foldersState, folder.id)
+                            Box(Modifier.animateItem(placementSpec = slideMotion())) {
+                                MulicPlaylistFolderItem(
+                                    folder = folder,
+                                    itemCount = count,
+                                    isGridView = isGridView,
+                                    onOpen = { activeFolderId = folder.id },
+                                    onPlay = { playFolder(folder.id, shuffle = false) },
+                                    onShuffle = { playFolder(folder.id, shuffle = true) },
+                                    onNewSubfolder = {
+                                        createFolderParentId = folder.id
+                                        showCreateFolderDialog = true
+                                    },
+                                    onRename = { renamingFolder = folder },
+                                    onMove = { movingFolder = folder },
+                                    onDelete = { deletingFolder = folder },
+                                )
+                            }
+                        }
+                        if (displayedItems.isEmpty() && displayedAutoPlaylists.isEmpty() && visibleFolders.isEmpty() && !error) {
                             item(key = "library_empty", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
                                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                                     if (isLoading) {
@@ -693,6 +844,10 @@ fun LibraryContent(
                                     } else {
                                         Text(
                                             when {
+                                                activeFolderId != null -> {
+                                                    stringResource(Res.string.mulic_folder_empty)
+                                                }
+
                                                 searchQuery.isNotBlank() -> {
                                                     text.searchNoResults
                                                 }
@@ -717,16 +872,16 @@ fun LibraryContent(
                             }
                         } else {
                             items(
-                                count = searchedItems.size,
-                                key = { index -> searchedItems[index].libraryReorderKey },
-                                contentType = { index -> searchedItems[index]::class },
+                                count = displayedItems.size,
+                                key = { index -> displayedItems[index].libraryReorderKey },
+                                contentType = { index -> displayedItems[index]::class },
                                 span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                             ) { index ->
-                                val item = searchedItems[index]
+                                val item = displayedItems[index]
                                 val playback by rememberItemPlayback(item.id, currentSongIdState, isPlayingState)
 
                                 fun moveTo(targetIndex: Int): (() -> Unit)? =
-                                    searchedItems
+                                    displayedItems
                                         .getOrNull(targetIndex)
                                         ?.takeIf { targetIndex != index }
                                         ?.let { { moveItem(item, it) } }
@@ -760,7 +915,7 @@ fun LibraryContent(
                                                             onMoveUp = moveTo(index - 1),
                                                             onMoveDown = moveTo(index + 1),
                                                             onMoveToTop = moveTo(0),
-                                                            onMoveToBottom = moveTo(searchedItems.lastIndex),
+                                                            onMoveToBottom = moveTo(displayedItems.lastIndex),
                                                             modifier = modifier,
                                                             dragHandleModifier = dragHandleModifier,
                                                             onArtwork = true,
@@ -777,6 +932,55 @@ fun LibraryContent(
                     }
                 }
             }
+        }
+        if (showCreateFolderDialog) {
+            MulicFolderNameDialog(
+                title =
+                    stringResource(
+                        if (createFolderParentId == null) Res.string.mulic_folder_new else Res.string.mulic_folder_new_subfolder,
+                    ),
+                onConfirm = { name -> MulicPlaylistFoldersStore.createFolder(name, createFolderParentId) },
+                onDismiss = { showCreateFolderDialog = false },
+            )
+        }
+        renamingFolder?.let { folder ->
+            MulicFolderNameDialog(
+                title = stringResource(Res.string.mulic_folder_rename),
+                initialName = folder.name,
+                onConfirm = { newName -> MulicPlaylistFoldersStore.renameFolder(folder.id, newName) },
+                onDismiss = { renamingFolder = null },
+            )
+        }
+        movingFolder?.let { folder ->
+            val excluded =
+                remember(foldersState, folder.id) {
+                    setOf(folder.id) + MulicPlaylistFoldersStore.descendantIds(foldersState, folder.id)
+                }
+            MulicMoveToFolderDialog(
+                state = foldersState,
+                currentFolderId = folder.parentId,
+                excludedFolderIds = excluded,
+                onSelectFolder = { targetId -> MulicPlaylistFoldersStore.moveFolder(folder.id, targetId) },
+                onDismiss = { movingFolder = null },
+            )
+        }
+        deletingFolder?.let { folder ->
+            MulicDeleteFolderDialog(
+                folder = folder,
+                onConfirm = {
+                    if (activeFolderId == folder.id) activeFolderId = folder.parentId
+                    MulicPlaylistFoldersStore.deleteFolder(folder.id)
+                },
+                onDismiss = { deletingFolder = null },
+            )
+        }
+        movePlaylistRequest?.let { playlistId ->
+            MulicMoveToFolderDialog(
+                state = foldersState,
+                currentFolderId = MulicPlaylistFoldersStore.folderForPlaylist(foldersState, playlistId),
+                onSelectFolder = { targetId -> MulicPlaylistFoldersStore.movePlaylistToFolder(playlistId, targetId) },
+                onDismiss = MulicPlaylistFoldersStore::clearMovePlaylistRequest,
+            )
         }
     }
 }
