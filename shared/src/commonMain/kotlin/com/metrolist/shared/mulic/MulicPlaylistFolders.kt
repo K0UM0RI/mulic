@@ -31,8 +31,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,8 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.hasCompleteStoredSongs
+import com.metrolist.shared.db.loadAndCachePlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.filter_library
@@ -59,10 +64,15 @@ import com.metrolist.shared.generated.resources.mulic_folder_play
 import com.metrolist.shared.generated.resources.mulic_folder_rename
 import com.metrolist.shared.generated.resources.mulic_folder_shuffle
 import com.metrolist.shared.generated.resources.ok
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -214,9 +224,9 @@ object MulicPlaylistFoldersStore {
         val currentState = current()
         val updatedFolders =
             currentState.folders.map { folder ->
-                val stripped = folder.playlistIds.filterNot { it == playlistId }
+                val stripped = folder.playlistIds.filterNot { it.folderKey() == playlistId.folderKey() }
                 if (folder.id == targetFolderId) {
-                    folder.copy(playlistIds = stripped + playlistId)
+                    folder.copy(playlistIds = stripped + playlistId.folderKey())
                 } else {
                     folder.copy(playlistIds = stripped)
                 }
@@ -224,13 +234,33 @@ object MulicPlaylistFoldersStore {
         save(currentState.copy(folders = updatedFolders))
     }
 
-    fun allAssignedPlaylistIds(state: PlaylistFoldersState): Set<String> =
-        state.folders.flatMapTo(mutableSetOf()) { it.playlistIds }
+    /** YouTube playlist IDs come with and without this prefix, depending on the screen. */
+    private fun String.folderKey(): String = removePrefix("VL")
+
+    private fun PlaylistFolder.playlistKeys(): Set<String> = playlistIds.mapTo(mutableSetOf()) { it.folderKey() }
+
+    /** The library items to list at the root (a null [folderId]) or inside a folder. */
+    fun itemsInFolder(
+        items: List<YTItem>,
+        state: PlaylistFoldersState,
+        folderId: String?,
+    ): List<YTItem> {
+        if (folderId == null) {
+            val assigned = state.folders.flatMapTo(mutableSetOf()) { it.playlistKeys() }
+            return if (assigned.isEmpty()) items else items.filterNot { it is PlaylistItem && it.id.folderKey() in assigned }
+        }
+        val keys =
+            state.folders
+                .firstOrNull { it.id == folderId }
+                ?.playlistKeys()
+                .orEmpty()
+        return items.filter { it is PlaylistItem && it.id.folderKey() in keys }
+    }
 
     fun folderForPlaylist(
         state: PlaylistFoldersState,
         playlistId: String,
-    ): String? = state.folders.firstOrNull { playlistId in it.playlistIds }?.id
+    ): String? = state.folders.firstOrNull { playlistId.folderKey() in it.playlistKeys() }?.id
 
     fun folderPath(
         state: PlaylistFoldersState,
@@ -249,14 +279,12 @@ object MulicPlaylistFoldersStore {
         return path.reversed()
     }
 
+    /** Counts what opening the folder lists, so playlists that have left the library do not count. */
     fun directChildrenCount(
+        items: List<YTItem>,
         state: PlaylistFoldersState,
         folderId: String,
-    ): Int {
-        val folder = state.folders.firstOrNull { it.id == folderId } ?: return 0
-        val subCount = state.folders.count { it.parentId == folderId }
-        return subCount + folder.playlistIds.size
-    }
+    ): Int = state.folders.count { it.parentId == folderId } + itemsInFolder(items, state, folderId).size
 
     fun collectPlaylistIdsRecursive(
         state: PlaylistFoldersState,
@@ -277,36 +305,68 @@ object MulicPlaylistFoldersStore {
             val playlistIds = collectPlaylistIdsRecursive(state, folderId)
             if (playlistIds.isEmpty()) return@withContext emptyList()
             val database = runCatching { KoinPlatform.getKoin().get<MusicDatabase>() }.getOrNull() ?: return@withContext emptyList()
-            val dao = database.dao()
-            val seen = mutableSetOf<String>()
-            val songs = mutableListOf<SongItem>()
-            for (playlistId in playlistIds) {
-                val resolvedId =
-                    dao.playlist(playlistId).first()?.playlist?.id
-                        ?: dao.playlistByBrowseId(playlistId).first()?.playlist?.id
-                        ?: playlistId
-                val rows = runCatching { dao.playlistSongs(resolvedId).first() }.getOrDefault(emptyList())
-                for (row in rows) {
-                    val songItem = row.toSongItem()
-                    if (seen.add(songItem.id)) {
-                        songs.add(songItem)
-                    }
-                }
-            }
-            songs
+            playlistIds.flatMap { database.loadFolderPlaylistSongs(it) }.distinctBy { it.id }
         }
+
+    /** The stored songs when they are complete, otherwise the online playlist, otherwise whatever is stored. */
+    private suspend fun MusicDatabase.loadFolderPlaylistSongs(playlistId: String): List<SongItem> {
+        val entity = dao().findPlaylistEntity(playlistId)
+        val stored = entity?.let { dao().playlistSongs(it.id).first().map { row -> row.toSongItem() } }.orEmpty()
+        if (entity != null && entity.hasCompleteStoredSongs(stored)) return stored
+        return try {
+            BlockedContent.filterSongs(loadAndCachePlaylist(GlobalYouTubeRepository.instance, playlistId).playlistSongs())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            stored
+        }
+    }
 }
 
+/** Null for playlists outside the library, since a folder could not show them. */
 @Composable
 fun rememberMovePlaylistToFolderAction(
-    playlistId: String,
+    playlist: PlaylistItem,
     onDismiss: () -> Unit,
-): PlayerMenuAction {
+): PlayerMenuAction? {
     val label = stringResource(Res.string.mulic_folder_move_to)
+    val inLibrary by produceState(playlist.libraryAddedAt != null, playlist.id, playlist.libraryAddedAt) {
+        if (playlist.libraryAddedAt == null) {
+            val entity =
+                KoinPlatform
+                    .getKoin()
+                    .get<MusicDatabase>()
+                    .dao()
+                    .findPlaylistEntity(playlist.id)
+            value = entity != null && (entity.isLocal || entity.bookmarkedAt != null)
+        }
+    }
+    if (!inLibrary || playlist.id.startsWith("auto:")) return null
     return PlayerMenuAction(MetrolistIcons.Outlined.DriveFileMove, label) {
         onDismiss()
-        MulicPlaylistFoldersStore.requestMovePlaylist(playlistId)
+        MulicPlaylistFoldersStore.requestMovePlaylist(playlist.id)
     }
+}
+
+/** Shows the folder picker for playlist menus. It sits at the app root because those menus open on every screen. */
+@Composable
+fun MulicMovePlaylistDialogHost() {
+    val request by MulicPlaylistFoldersStore.movePlaylistRequest.collectAsState()
+    val playlistId = request ?: return
+    val foldersJson = Settings.shared.playlistFoldersJson
+    val state = remember(foldersJson) { MulicPlaylistFoldersStore.parse(foldersJson) }
+    val currentFolderId = MulicPlaylistFoldersStore.folderForPlaylist(state, playlistId)
+    MulicMoveToFolderDialog(
+        state = state,
+        currentFolderId = currentFolderId,
+        onSelectFolder = { targetId -> MulicPlaylistFoldersStore.movePlaylistToFolder(playlistId, targetId) },
+        onCreateAndSelectFolder = { name ->
+            MulicPlaylistFoldersStore.createFolder(name, parentId = currentFolderId)?.let { created ->
+                MulicPlaylistFoldersStore.movePlaylistToFolder(playlistId, created.id)
+            }
+        },
+        onDismiss = MulicPlaylistFoldersStore::clearMovePlaylistRequest,
+    )
 }
 
 @Composable

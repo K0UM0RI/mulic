@@ -658,11 +658,7 @@ fun PlaylistContextMenu(
             additionalActions =
                 listOfNotNull(
                     rememberDesktopDownloadLyricsAction({ run -> withMediaSongs(playlist, downloadSongs, run) }, onDismiss),
-                    if (!playlist.id.startsWith("auto:")) {
-                        rememberMovePlaylistToFolderAction(playlist.id, onDismiss)
-                    } else {
-                        null
-                    },
+                    rememberMovePlaylistToFolderAction(playlist, onDismiss),
                 ) + additionalActions,
         )
     }

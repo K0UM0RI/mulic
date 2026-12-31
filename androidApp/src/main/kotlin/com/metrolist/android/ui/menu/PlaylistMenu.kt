@@ -80,11 +80,7 @@ fun PlaylistMenu(
                 listOfNotNull(
                     stopDownload,
                     rememberDownloadCollectionLyricsAction(loadSongs, onDismiss),
-                    if (!playlist.id.startsWith("auto:")) {
-                        rememberMovePlaylistToFolderAction(playlist.id, onDismiss)
-                    } else {
-                        null
-                    },
+                    rememberMovePlaylistToFolderAction(playlist, onDismiss),
                 ) + additionalActions,
             onDelete = onDelete,
         )

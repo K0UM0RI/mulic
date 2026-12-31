@@ -301,6 +301,7 @@ import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.mulic.MulicMovePlaylistDialogHost
 import com.metrolist.shared.mulic.MulicOfflineModeDialog
 import com.metrolist.shared.mulic.filterMulicReleaseNotes
 import com.metrolist.shared.settings.OfflineMode
@@ -726,6 +727,8 @@ fun MetrolistApp(
         }
 
         // SupportPrompt() omitted in Mulic
+
+        MulicMovePlaylistDialogHost()
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(
