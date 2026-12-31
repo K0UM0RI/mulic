@@ -6,8 +6,13 @@ on:
       - "v*.*.*"
   workflow_dispatch:
     inputs:
+      nightly:
+        description: Publish a rolling nightly prerelease (tag 'nightly', version X.Y.Z+<sha>, no version bump or doc edits)
+        required: false
+        default: false
+        type: boolean
       bump:
-        description: Auto-bump version from gradle.properties (ignored if app_version is set)
+        description: Auto-bump version from gradle.properties (ignored if nightly is true or app_version is set)
         required: false
         default: none
         type: choice
@@ -62,6 +67,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       declared: ${{ steps.version.outputs.declared }}
       needs_bump: ${{ steps.version.outputs.needs_bump }}
+      is_nightly: ${{ steps.version.outputs.is_nightly }}
+      artifact_suffix: ${{ steps.version.outputs.artifact_suffix }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -74,6 +81,7 @@ jobs:
         id: version
         shell: bash
         env:
+          INPUT_NIGHTLY: ${{ inputs.nightly }}
           INPUT_VERSION: ${{ inputs.app_version }}
           INPUT_BUMP: ${{ inputs.bump }}
           INPUT_PUBLISH: ${{ inputs.publish_release }}
@@ -85,7 +93,13 @@ jobs:
           set -euo pipefail
           declared="$(sed -n 's/^appVersion=//p' gradle.properties | head -n 1 | tr -d '\r')"
           input_version="${INPUT_VERSION#v}"
-          if [[ "$EVENT_NAME" == "push" && "$REF_NAME" == v* ]]; then
+          is_nightly="false"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$INPUT_NIGHTLY" == "true" ]]; then
+            is_nightly="true"
+            # Build metadata keeps nightlies equal to their base release in semver checks
+            # while letting Android & Desktop match the built commit via target_commitish.
+            version="${declared%%+*}+${GITHUB_SHA:0:7}"
+          elif [[ "$EVENT_NAME" == "push" && "$REF_NAME" == v* ]]; then
             version="${REF_NAME#v}"
           elif [[ -n "$input_version" ]]; then
             version="$input_version"
@@ -111,12 +125,18 @@ jobs:
             exit 1
           }
           needs_bump="false"
-          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$REF_TYPE" == "branch" && "$INPUT_PUBLISH" == "true" && "$INPUT_COMMIT_VERSION" == "true" && "$version" != "$declared" ]]; then
+          if [[ "$is_nightly" != "true" && "$EVENT_NAME" == "workflow_dispatch" && "$REF_TYPE" == "branch" && "$INPUT_PUBLISH" == "true" && "$INPUT_COMMIT_VERSION" == "true" && "$version" != "$declared" ]]; then
             needs_bump="true"
+          fi
+          artifact_suffix="$version"
+          if [[ "$is_nightly" == "true" ]]; then
+            artifact_suffix="nightly"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "declared=$declared" >> "$GITHUB_OUTPUT"
           echo "needs_bump=$needs_bump" >> "$GITHUB_OUTPUT"
+          echo "is_nightly=$is_nightly" >> "$GITHUB_OUTPUT"
+          echo "artifact_suffix=$artifact_suffix" >> "$GITHUB_OUTPUT"
 
   build-android:
     name: Build Mulic Android APK
@@ -249,7 +269,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mulic-android-${{ needs.resolve-version.outputs.version }}
+          name: mulic-android-${{ needs.resolve-version.outputs.artifact_suffix }}
           path: dist/*
           if-no-files-found: error
           retention-days: 14
@@ -387,7 +407,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mulic-windows-smoke-${{ needs.resolve-version.outputs.version }}
+          name: mulic-windows-smoke-${{ needs.resolve-version.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/desktop-smoke
           if-no-files-found: error
           retention-days: 4
@@ -421,7 +441,7 @@ jobs:
       - name: Upload Windows artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mulic-windows-${{ needs.resolve-version.outputs.version }}
+          name: mulic-windows-${{ needs.resolve-version.outputs.artifact_suffix }}
           path: ${{ env.INSTALLER_EXE }}
           if-no-files-found: error
           retention-days: 14
@@ -433,7 +453,7 @@ jobs:
       always() &&
       needs.build-android.result == 'success' &&
       (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') &&
-      (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true)
+      (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true || inputs.nightly == true)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -446,14 +466,14 @@ jobs:
       - name: Download Android artifact
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
         with:
-          name: mulic-android-${{ needs.resolve-version.outputs.version }}
+          name: mulic-android-${{ needs.resolve-version.outputs.artifact_suffix }}
           path: dist
 
       - name: Download Windows artifact
         if: needs.build-windows.result == 'success'
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
         with:
-          name: mulic-windows-${{ needs.resolve-version.outputs.version }}
+          name: mulic-windows-${{ needs.resolve-version.outputs.artifact_suffix }}
           path: dist
 
       - name: Generate combined checksums
@@ -531,6 +551,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          IS_NIGHTLY: ${{ needs.resolve-version.outputs.is_nightly }}
           SIGNING_AVAILABLE: ${{ needs.build-android.outputs.signing_available }}
           APK_SHA256: ${{ needs.build-android.outputs.apk_sha256 }}
           WINDOWS_SHA256: ${{ needs.build-windows.outputs.windows_sha256 }}
@@ -543,52 +564,122 @@ jobs:
             exit 1
           fi
 
-          tag="v$APP_VERSION"
-          title="Mulic v$APP_VERSION"
-          notes_file="$RUNNER_TEMP/mulic-release-notes.md"
-          {
-            echo "## Mulic v$APP_VERSION"
-            echo ""
-            if [[ -n "$CUSTOM_NOTES" ]]; then
-              echo "$CUSTOM_NOTES"
-            else
-              prev_tag="$(git describe --tags --abbrev=0 --match 'v*.*.*' "${tag}^" 2>/dev/null || git describe --tags --abbrev=0 --match 'v*.*.*' HEAD~1 2>/dev/null || true)"
-              python3 scripts/mulic_release_notes.py "$prev_tag"
-            fi
-            echo ""
-            echo "### Downloads & Verification"
-            echo ""
-            echo "| File | SHA-256 |"
-            echo "| :--- | :--- |"
-            echo "| \`Mulic.apk\` | \`$APK_SHA256\` |"
-            if [[ -f dist/Mulic-Setup-Windows.exe ]]; then
-              echo "| \`Mulic-Setup-Windows.exe\` | \`$WINDOWS_SHA256\` |"
-            fi
-          } > "$notes_file"
-
-          channel_flag="--latest"
-          if [[ "$PRERELEASE" == "true" ]]; then
-            channel_flag="--prerelease"
-          fi
-
           assets=(dist/Mulic.apk dist/SHA256SUMS.txt)
           if [[ -f dist/Mulic-Setup-Windows.exe ]]; then
             assets+=(dist/Mulic-Setup-Windows.exe)
           fi
 
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          notes_file="$RUNNER_TEMP/mulic-release-notes.md"
+
+          if [[ "$IS_NIGHTLY" == "true" ]]; then
+            tag="nightly"
+            title="Mulic Nightly"
+            previous_sha="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body \
+              --jq '.body | capture("built from \\[(?<sha>[0-9a-f]{40})\\]").sha' 2>/dev/null)" || previous_sha=""
+            if [[ -n "$previous_sha" ]] && ! git merge-base --is-ancestor "$previous_sha" "$GITHUB_SHA" 2>/dev/null; then
+              previous_sha=""
+            fi
+            latest_stable_tag="$(git describe --tags --abbrev=0 --match 'v*.*.*' HEAD 2>/dev/null || true)"
+            {
+              echo "## Mulic Nightly"
+              echo ""
+              printf 'Version `%s`, built from [%s](https://github.com/%s/commit/%s). This prerelease may be unstable.\n' \
+                "$APP_VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+              echo ""
+              if [[ -n "$CUSTOM_NOTES" ]]; then
+                echo "$CUSTOM_NOTES"
+                echo ""
+              else
+                if [[ -n "$previous_sha" ]]; then
+                  echo "### Changes since previous nightly"
+                  echo ""
+                  prev_commits="$(git log -n 50 --first-parent --format='* %s (%h)' "${previous_sha}..${GITHUB_SHA}")"
+                  if [[ -z "$prev_commits" ]]; then
+                    echo "No changes."
+                  else
+                    echo "$prev_commits"
+                  fi
+                  echo ""
+                fi
+                if [[ -n "$latest_stable_tag" ]]; then
+                  echo "### Changes since $latest_stable_tag"
+                  echo ""
+                  python3 scripts/mulic_release_notes.py "$latest_stable_tag"
+                  echo ""
+                fi
+              fi
+              echo "### Downloads & Verification"
+              echo ""
+              echo "| File | SHA-256 |"
+              echo "| :--- | :--- |"
+              echo "| \`Mulic.apk\` | \`$APK_SHA256\` |"
+              if [[ -f dist/Mulic-Setup-Windows.exe ]]; then
+                echo "| \`Mulic-Setup-Windows.exe\` | \`$WINDOWS_SHA256\` |"
+              fi
+            } > "$notes_file"
+
+            # Keep partial uploads in a draft until all current assets are present.
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/old-nightly-assets.txt" 2>/dev/null; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --latest=false
+              while IFS= read -r asset; do
+                [[ -n "$asset" ]] && gh release delete-asset "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+              done < "$RUNNER_TEMP/old-nightly-assets.txt"
+            else
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                --title "$title" --draft --prerelease --latest=false
+            fi
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            # Android & Desktop match the built commit through target_commitish.
             gh release edit "$tag" \
               --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
               --title "$title" \
               --notes-file "$notes_file" \
-              "$channel_flag"
-            gh release upload "$tag" "${assets[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --clobber
+              --draft=false \
+              --prerelease \
+              --latest=false
           else
-            gh release create "$tag" "${assets[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$title" \
-              --notes-file "$notes_file" \
-              "$channel_flag"
+            tag="v$APP_VERSION"
+            title="Mulic v$APP_VERSION"
+            {
+              echo "## Mulic v$APP_VERSION"
+              echo ""
+              if [[ -n "$CUSTOM_NOTES" ]]; then
+                echo "$CUSTOM_NOTES"
+              else
+                prev_tag="$(git describe --tags --abbrev=0 --match 'v*.*.*' "${tag}^" 2>/dev/null || git describe --tags --abbrev=0 --match 'v*.*.*' HEAD~1 2>/dev/null || true)"
+                python3 scripts/mulic_release_notes.py "$prev_tag"
+              fi
+              echo ""
+              echo "### Downloads & Verification"
+              echo ""
+              echo "| File | SHA-256 |"
+              echo "| :--- | :--- |"
+              echo "| \`Mulic.apk\` | \`$APK_SHA256\` |"
+              if [[ -f dist/Mulic-Setup-Windows.exe ]]; then
+                echo "| \`Mulic-Setup-Windows.exe\` | \`$WINDOWS_SHA256\` |"
+              fi
+            } > "$notes_file"
+
+            channel_flag="--latest"
+            if [[ "$PRERELEASE" == "true" ]]; then
+              channel_flag="--prerelease"
+            fi
+
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release edit "$tag" \
+                --repo "$GITHUB_REPOSITORY" \
+                --title "$title" \
+                --notes-file "$notes_file" \
+                "$channel_flag"
+              gh release upload "$tag" "${assets[@]}" \
+                --repo "$GITHUB_REPOSITORY" \
+                --clobber
+            else
+              gh release create "$tag" "${assets[@]}" \
+                --repo "$GITHUB_REPOSITORY" \
+                --title "$title" \
+                --notes-file "$notes_file" \
+                "$channel_flag"
+            fi
           fi
