@@ -417,7 +417,10 @@ class LibraryViewModel(
                 .map { it.delegatedSessionId }
                 .distinctUntilChanged()
                 .collect { pageId ->
-                    refresh(force = !initialSession || pageId != null)
+                    // A refresh requested for this same session is already running; forcing one would load everything twice.
+                    val alreadyLoading =
+                        refreshInProgress && observedPageId == pageId && observedAccountKey == currentLibraryAccountKey()
+                    if (!alreadyLoading) refresh(force = !initialSession || pageId != null)
                     initialSession = false
                 }
         }

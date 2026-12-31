@@ -118,6 +118,7 @@ class DesktopLauncherTest(unittest.TestCase):
                 self.assertEqual([expected], self.launch())
 
     def test_discovers_each_missing_cursor_value_once(self):
+        self.environment["HYPRLAND_INSTANCE_SIGNATURE"] = "test"
         self.executable(
             self.tools / "hyprctl",
             'echo "$2" >> "$PROBE_LOG"\n'
@@ -133,12 +134,25 @@ class DesktopLauncherTest(unittest.TestCase):
         self.assertEqual(f'{self.environment["HOME"]}/.cache/metrolist', result[3])
 
     def test_hanging_probe_is_bounded_and_falls_back(self):
+        self.environment["XDG_CURRENT_DESKTOP"] = "Hyprland"
         self.executable(self.tools / "hyprctl", "exec sleep 30")
         self.executable(self.tools / "gsettings", "echo \"'FallbackTheme'\"")
         self.environment["XCURSOR_SIZE"] = "24"
         start = time.monotonic()
         self.assertEqual(["FallbackTheme", "24", "1"], self.launch()[:3])
         self.assertLess(time.monotonic() - start, 5)
+
+    def test_skips_probes_for_other_sessions(self):
+        for command in ("hyprctl", "xrdb"):
+            self.executable(self.tools / command, f'echo {command} >> "$PROBE_LOG"')
+        self.executable(self.tools / "gsettings", "echo \"'GnomeTheme'\"")
+        self.environment.update(
+            XDG_CURRENT_DESKTOP="GNOME", WAYLAND_DISPLAY="wayland-0", GDK_BACKEND="wayland"
+        )
+        for native in (False, True):
+            with self.subTest(native=native):
+                self.assertEqual(["GnomeTheme", "", ""], self.launch(native)[:3])
+        self.assertFalse(Path(self.environment["PROBE_LOG"]).exists())
 
     def test_kde_cursor_settings_take_precedence_in_both_launchers(self):
         self.environment["XDG_CURRENT_DESKTOP"] = "KDE"

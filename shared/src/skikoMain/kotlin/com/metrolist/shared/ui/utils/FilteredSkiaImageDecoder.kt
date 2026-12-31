@@ -67,10 +67,13 @@ class FilteredSkiaImageDecoder(
         val bitmap = Bitmap()
         check(bitmap.allocN32Pixels(outputWidth, outputHeight)) { "Cannot allocate a ${outputWidth}x$outputHeight bitmap" }
         val samplingMode =
-            if (outputWidth == width && outputHeight == height) {
-                SamplingMode.DEFAULT
-            } else {
-                FilterMipmap(FilterMode.LINEAR, MipmapMode.NEAREST)
+            when {
+                outputWidth == width && outputHeight == height -> SamplingMode.DEFAULT
+
+                // Linear sampling covers every source pixel down to half size, so it needs no mipmap chain.
+                multiplier >= 0.5 -> SamplingMode.LINEAR
+
+                else -> FilterMipmap(FilterMode.LINEAR, MipmapMode.NEAREST)
             }
         Canvas(bitmap).use { canvas ->
             canvas.drawImageRect(

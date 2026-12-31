@@ -14,7 +14,7 @@ internal fun desktopMediaControls(
     guest: Boolean,
     queueSize: Int,
     currentIndex: Int,
-    positionMs: Long,
+    hasPlayed: Boolean,
     isLiveStream: Boolean,
     repeatMode: RepeatMode,
     autoLoadMore: Boolean,
@@ -24,7 +24,7 @@ internal fun desktopMediaControls(
         playPause = true,
         previous =
             desktopPreviousQueueIndex(currentIndex, queueSize - 1, repeatMode, isLiveStream) != null ||
-                (!isLiveStream && positionMs > 0L),
+                (!isLiveStream && hasPlayed),
         next = currentIndex + 1 < queueSize || repeatMode == RepeatMode.ALL || (repeatMode == RepeatMode.OFF && autoLoadMore),
     )
 }

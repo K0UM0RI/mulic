@@ -97,13 +97,23 @@ object DesktopFontManager {
         )
     private val customImportLock = Mutex()
     private val specsByOption = specs.associateBy(FontSpec::option)
-    private val client =
+    private val client by lazy {
         sharedOkHttpClient
             .newBuilder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .followRedirects(false)
             .build()
+    }
+
+    private data class ValidatedFont(
+        val lastModified: Long,
+        val length: Long,
+        val familyName: String,
+    )
+
+    @Volatile
+    private var validatedCustomFont: ValidatedFont? = null
 
     val downloadableOptions: List<FontOption> = specs.map(FontSpec::option)
 
@@ -119,7 +129,7 @@ object DesktopFontManager {
     fun customFontName(): String? {
         val directory = restoredFontDirectory(FontOption.CUSTOM)
         val font = File(directory, REGULAR_FILE).takeIf(File::isFile) ?: return null
-        val familyName = runCatching { validateFont(font) }.getOrNull() ?: return null
+        val familyName = runCatching { validateCustomFont(font) }.getOrNull() ?: return null
         return runCatching { File(directory, NAME_FILE).readText() }.getOrNull()?.takeIf(String::isNotBlank) ?: familyName
     }
 
@@ -235,12 +245,20 @@ object DesktopFontManager {
         val directory = restoredFontDirectory(option)
         val regular = File(directory, REGULAR_FILE)
         val bold = File(directory, BOLD_FILE)
-        if (option == FontOption.CUSTOM) return regular.isFile && runCatching { validateFont(regular) }.isSuccess
+        if (option == FontOption.CUSTOM) return regular.isFile && runCatching { validateCustomFont(regular) }.isSuccess
         return regular.isFile && bold.isFile &&
             runCatching {
                 validateFont(regular)
                 validateFont(bold)
             }.isSuccess
+    }
+
+    /** Parses the installed custom font only when the file changed. */
+    private fun validateCustomFont(file: File): String {
+        val lastModified = file.lastModified()
+        val length = file.length()
+        validatedCustomFont?.takeIf { it.lastModified == lastModified && it.length == length }?.let { return it.familyName }
+        return validateFont(file).also { validatedCustomFont = ValidatedFont(lastModified, length, it) }
     }
 
     private fun validateFont(file: File): String {

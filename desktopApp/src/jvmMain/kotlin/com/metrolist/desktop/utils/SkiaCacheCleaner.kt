@@ -29,9 +29,13 @@ object SkiaCacheCleaner {
         NativeMemoryTrimmer.schedule()
     }
 
-    fun initialize() {
+    /** Call before the first full app frame, so its artwork and glyphs cannot fill the larger default caches. */
+    fun applyLimits() {
         Graphics.resourceCacheTotalLimit = minOf(Graphics.resourceCacheTotalLimit, RASTER_RESOURCE_CACHE_LIMIT_BYTES)
         Graphics.fontCacheLimit = minOf(Graphics.fontCacheLimit, FONT_CACHE_LIMIT_BYTES)
+    }
+
+    fun initialize() {
         AppState.scope.launch {
             PlayerState.player.currentSong.drop(1).collect {
                 if (pendingPurgeCount > 0) {
@@ -49,10 +53,8 @@ object SkiaCacheCleaner {
                                 "(font: ${beforeFont / 1024}K->${afterFont / 1024}K, " +
                                 "resource: ${beforeResource / 1024}K->${afterResource / 1024}K)",
                         )
-                        return@collect
                     }
                 }
-                Graphics.purgeResourceCache()
             }
         }
     }

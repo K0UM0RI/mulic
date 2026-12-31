@@ -257,7 +257,6 @@ private class VerifyReleaseDistributableAction(
         val launcherConfig = root.walkTopDown().single { it.name == "Mulic.cfg" }.readText()
         listOf(
             "-Xshare:auto",
-            "-XX:+VerifySharedSpaces",
             "-XX:+AutoCreateSharedArchive",
             "-XX:SharedArchiveFile=",
             "-Dmetrolist.cds.cache=",

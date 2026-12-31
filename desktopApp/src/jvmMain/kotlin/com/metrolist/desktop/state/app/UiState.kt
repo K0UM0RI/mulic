@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.state.app
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,25 +22,25 @@ import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 
 object UiState {
     internal var artworkSeedColor by mutableStateOf<Color?>(null)
-    val seedColor: Color
-        get() =
-            MatugenColors.palette?.sourceColor ?: resolveDesktopSeedColor(
-                configured =
-                    resolveThemeSeedColor(
-                        materialYouEnabled = Settings.shared.materialYouEnabled,
-                        songArtworkColorsEnabled = Settings.shared.dynamicTheme,
-                        selectedThemeColor = Settings.shared.selectedThemeColor,
-                        artworkSeedColor = artworkSeedColor,
-                    ),
-                useSystemAccent = Settings.shared.materialYouEnabled && (!Settings.shared.dynamicTheme || artworkSeedColor == null),
-            )
+    val seedColor: Color by derivedStateOf {
+        MatugenColors.palette?.sourceColor ?: resolveDesktopSeedColor(
+            configured =
+                resolveThemeSeedColor(
+                    materialYouEnabled = Settings.shared.materialYouEnabled,
+                    songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+                    selectedThemeColor = Settings.shared.selectedThemeColor,
+                    artworkSeedColor = artworkSeedColor,
+                ),
+            useSystemAccent = Settings.shared.materialYouEnabled && (!Settings.shared.dynamicTheme || artworkSeedColor == null),
+        )
+    }
 
-    val seedFromArtwork: Boolean
-        get() =
-            MatugenColors.palette == null &&
-                Settings.shared.materialYouEnabled &&
-                Settings.shared.dynamicTheme &&
-                artworkSeedColor != null
+    val seedFromArtwork: Boolean by derivedStateOf {
+        MatugenColors.palette == null &&
+            Settings.shared.materialYouEnabled &&
+            Settings.shared.dynamicTheme &&
+            artworkSeedColor != null
+    }
     var isWindowFocused by mutableStateOf(false)
     var isMaximized by mutableStateOf(false)
     var isNativeFullscreen by mutableStateOf(false)

@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -173,7 +174,6 @@ import com.metrolist.desktop.window.DesktopContentVisibility
 import com.metrolist.desktop.window.DesktopWindow
 import com.metrolist.desktop.window.DesktopWindowScope
 import com.metrolist.desktop.window.DisplayWakeLockEffect
-import com.metrolist.desktop.window.IconResources
 import com.metrolist.desktop.window.LinuxWindowFrame
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.window.WindowFrameStyle
@@ -301,6 +301,7 @@ import org.jetbrains.skiko.GraphicsApi
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.sqlite.SQLiteJDBCLoader
 import sun.misc.Signal
 import sun.misc.SignalHandler
 import java.awt.Desktop
@@ -315,7 +316,6 @@ import java.io.File
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
-import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
@@ -795,7 +795,8 @@ private suspend fun startupRuntimeAvailable(): Boolean {
         probe = Files.createTempFile("metrolist-startup-", ".tmp")
         Files.write(probe, ByteArray(4096))
         Class.forName("org.sqlite.JDBC")
-        DriverManager.getConnection("jdbc:sqlite::memory:").use { }
+        // Extracts and loads the native library that the database uses next, without opening a connection for it.
+        check(SQLiteJDBCLoader.initialize()) { "SQLite native library is unavailable" }
         true
     } catch (error: Throwable) {
         if (error !is Exception && error !is LinkageError) throw error
@@ -1184,7 +1185,6 @@ private fun runDesktopApp(args: Array<String>) {
             "update=${javaVersion.update()} patch=${javaVersion.patch()}",
     )
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
-    WindowsTrustStore.installAsDefault()
     if (settings.enableLogging && System.getProperty("skiko.hardwareInfo.enabled") == null) {
         System.setProperty("skiko.hardwareInfo.enabled", "true")
     }
@@ -1206,6 +1206,8 @@ private fun runDesktopApp(args: Array<String>) {
 
     suspend fun initializeBackend() {
         startup.initialize {
+            // Before Koin, because HTTP clients read the trust store when they are created.
+            WindowsTrustStore.installAsDefault()
             if (!startupRuntimeAvailable()) {
                 DesktopSingleInstance.release()
                 exitProcess(1)
@@ -1250,7 +1252,6 @@ private fun runDesktopApp(args: Array<String>) {
                     exitWithStartupMessage(downgrade.message.orEmpty())
                 }
             startup.trace("database")
-            SongLikeState.recoverDatabaseLikes(database)
             SongMetadataState.bind(database, applicationScope)
             PendingPlaylistAdds.bind(database, applicationScope)
             applicationScope.launch(Dispatchers.IO) {
@@ -1265,7 +1266,10 @@ private fun runDesktopApp(args: Array<String>) {
 
             // Load independent HTTP/scrobble, storage index, playback, Home, and session state concurrently on IO.
             // Keep object initializers acyclic: PlayerState reads SongCacheManager/DownloadManager, which must not reach back to PlayerState.
+            // Create here what the first frame, PlayerState or AuthState.loadSession() reads right after, so none of it runs on Main.
             coroutineScope {
+                // SongLikeState guards recovery with its own locks, so the other loaders may read likes meanwhile.
+                launch { SongLikeState.recoverDatabaseLikes(database) }
                 launch {
                     LastFM.initialize(
                         apiKey = BuildConfig.LASTFM_API_KEY,
@@ -1294,11 +1298,6 @@ private fun runDesktopApp(args: Array<String>) {
                 launch {
                     DesktopDeviceConnect.manager
                     ListenTogetherState.listenTogetherManager
-                }
-                if (OsUtil.isWindows) {
-                    launch {
-                        listOf("previous.ico", "play.ico", "pause.ico", "next.ico").forEach { IconResources.toTempFile(it) }
-                    }
                 }
             }
         }
@@ -1392,6 +1391,7 @@ private fun runDesktopApp(args: Array<String>) {
         }
 
         applicationScope.launch(Dispatchers.IO) { cancelCallsInOfflineMode() }
+        SkiaCacheCleaner.applyLimits()
         backendReady = true
         if (ComposeTrayManager.isHiddenAtStart) startup.frameDrawn(backendReady = true)
         startup.appFrame.await()
@@ -1667,15 +1667,20 @@ private fun runDesktopApp(args: Array<String>) {
         }
 
         val appTitle = if (BuildConfig.DEBUG) "Mulic Debug" else "Mulic"
-        val windowTitle =
-            if (backendReady) {
-                PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->
-                    val artists = track.artists.displayNames()
-                    if (artists.isBlank()) track.title else stringResource(Res.string.window_title_now_playing, track.title, artists)
-                } ?: appTitle
-            } else {
-                appTitle
+        // Track metadata updates that leave the title alone must not recompose the whole application.
+        val titleTrack by remember {
+            derivedStateOf {
+                if (backendReady) {
+                    PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { it.title to it.artists.displayNames() }
+                } else {
+                    null
+                }
             }
+        }
+        val windowTitle =
+            titleTrack?.let { (title, artists) ->
+                if (artists.isBlank()) title else stringResource(Res.string.window_title_now_playing, title, artists)
+            } ?: appTitle
         DesktopWindow(
             onCloseRequest = { minimizeToTrayOrClose() },
             title = windowTitle,
@@ -1780,7 +1785,10 @@ private fun runDesktopApp(args: Array<String>) {
                         onRefresh = {
                             UiState.isRefreshingApp = true
                             LibraryContentState.fetchLibraryData(force = true)
-                            UiState.appRefreshKey++
+                            // Home and the library refresh through their state; any other open page reloads itself.
+                            navigator.state.currentRoute
+                                .takeUnless { it == Screen.Home || it == Screen.Library }
+                                ?.let { LayoutUtils.refreshAction(it)?.invoke() }
                             HomeState.fetchHomeData {
                                 UiState.isRefreshingApp = false
                             }
