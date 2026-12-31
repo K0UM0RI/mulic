@@ -186,6 +186,7 @@ internal class CachedPlaylistMembershipAttempts {
     private var session: InnerTube.SessionSnapshot? = null
     private val attempted = linkedSetOf<String>()
     private val failed = mutableSetOf<String>()
+    private val transportDeferred = mutableSetOf<String>()
 
     val hasUnresolvedFailures: Boolean get() = failed.isNotEmpty()
 
@@ -198,8 +199,11 @@ internal class CachedPlaylistMembershipAttempts {
             session = currentSession
             attempted.clear()
             failed.clear()
+            transportDeferred.clear()
         }
-        attempted.retainAll(candidates.mapTo(mutableSetOf()) { it.id })
+        val candidateIds = candidates.mapTo(mutableSetOf()) { it.id }
+        attempted.retainAll(candidateIds)
+        transportDeferred.retainAll(candidateIds)
         val order = attempted.withIndex().associate { it.value to it.index }
         return candidates.sortedWith(
             compareBy<PlaylistEntity>(
@@ -213,8 +217,13 @@ internal class CachedPlaylistMembershipAttempts {
     fun record(
         id: String,
         result: MembershipRepairResult,
+        isTransportDeferred: Boolean = false,
     ) {
-        if (result == MembershipRepairResult.DEFERRED) return
+        if (result == MembershipRepairResult.DEFERRED) {
+            if (isTransportDeferred) transportDeferred.add(id)
+            return
+        }
+        transportDeferred.remove(id)
         attempted.remove(id)
         attempted.add(id)
         when (result) {
@@ -231,6 +240,7 @@ internal class CachedPlaylistMembershipAttempts {
     fun forget(id: String) {
         attempted.remove(id)
         failed.remove(id)
+        transportDeferred.remove(id)
     }
 }
 
@@ -249,7 +259,7 @@ internal suspend fun MusicDatabase.repairRemotePlaylistMembership(
     val repairedUrgent = mutableSetOf<String>()
     val failedUrgent = mutableSetOf<String>()
     var stopDeferral: MembershipRepairDeferral? = null
-    var transportDeferred = false
+    val transportDeferredIds = mutableSetOf<String>()
 
     suspend fun refreshMembership(entity: PlaylistEntity): MembershipRepairResult {
         val browseId = entity.browseId ?: return MembershipRepairResult.SKIPPED
@@ -306,7 +316,7 @@ internal suspend fun MusicDatabase.repairRemotePlaylistMembership(
                     MembershipRepairResult.DEFERRED
                 }
                 error.isHttpTransportException() -> {
-                    transportDeferred = true
+                    transportDeferredIds += entity.id
                     YtLogger.w("LibrarySync", "Playlist membership repair deferred type=${error::class.simpleName}")
                     MembershipRepairResult.DEFERRED
                 }
@@ -383,7 +393,7 @@ internal suspend fun MusicDatabase.repairRemotePlaylistMembership(
             val result = refreshMembership(entity)
             if (!isCurrent() || repository.sessionSnapshot() != session) return MembershipRepairDeferral.NONE
             if (stopDeferral != null) break
-            attempts.record(entity.id, result)
+            attempts.record(entity.id, result, isTransportDeferred = entity.id in transportDeferredIds)
         }
         if (isCurrent()) {
             if (!attempts.hasUnresolvedFailures) {
@@ -407,7 +417,7 @@ internal suspend fun MusicDatabase.repairRemotePlaylistMembership(
             }
         }
     }
-    return stopDeferral ?: if (transportDeferred) MembershipRepairDeferral.TRANSPORT else MembershipRepairDeferral.NONE
+    return stopDeferral ?: if (transportDeferredIds.isNotEmpty()) MembershipRepairDeferral.TRANSPORT else MembershipRepairDeferral.NONE
 }
 
 fun PlaylistEntity.hasCompleteStoredSongs(songs: List<SongItem>): Boolean =
